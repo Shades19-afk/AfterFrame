@@ -4,13 +4,13 @@
 
 ## Screenshots
 
-<p><img src="screenshots/release-desk.png" alt="Desktop release desk with the release slate, status and preflight overview" width="960"></p>
+<p><img src="afterframe/screenshots/release-desk.png" alt="Desktop release desk with the release slate, status and preflight overview" width="960"></p>
 
-<p><img src="screenshots/preflight.png" alt="Preflight view comparing the supplied landscape art with the square cover requirement" width="960"></p>
+<p><img src="afterframe/screenshots/preflight.png" alt="Preflight view comparing the supplied landscape art with the square cover requirement" width="960"></p>
 
-<p><img src="screenshots/teaser-studio.png" alt="Teaser Studio with a vertical preview, audio waveform and excerpt selection" width="960"></p>
+<p><img src="afterframe/screenshots/teaser-studio.png" alt="Teaser Studio with a vertical preview, audio waveform and excerpt selection" width="960"></p>
 
-<p><img src="screenshots/mobile-release-desk.png" alt="Responsive release desk on a phone-sized viewport" width="390"></p>
+<p><img src="afterframe/screenshots/mobile-release-desk.png" alt="Responsive release desk on a phone-sized viewport" width="390"></p>
 
 ## Features
 
@@ -24,10 +24,10 @@
 
 AFTERFRAME is a framework-free static application:
 
-- `index.html` is the document shell; it loads `style.css` and `app.js`.
-- `app.js` renders the release desk and inspector and owns the client-side validation, browser storage, waveform and teaser recording workflows.
-- `assets/` contains all sample media, icons, local fonts and their license texts. The app uses relative asset paths and has no remote runtime dependencies.
-- `server.mjs` is a small Node.js server for local development and smoke checks only. Production hosting serves the static files directly.
+- `afterframe/index.html` is the document shell; it loads `style.css` and `app.js`.
+- `afterframe/app.js` renders the release desk and inspector and owns the client-side validation, browser storage, waveform and teaser recording workflows.
+- `afterframe/assets/` contains all sample media, icons, local fonts and their license texts. The app uses relative asset paths and has no remote runtime dependencies.
+- `scripts/dev-server.mjs` serves the app locally for development and smoke checks. It sits outside Vercel's `afterframe` project root and is not a production route.
 
 Release metadata is stored in `localStorage`; uploaded file blobs use IndexedDB where available. No account, API, server upload, synchronization or distribution integration is included. Storage is scoped to the browser origin.
 
@@ -37,19 +37,19 @@ The interface combines a warm, printed-catalog release desk with a dark screenin
 
 ## Run locally
 
-Use Node.js 18 or newer. From this directory:
+Use Node.js 18 or newer. From the repository root:
 
 ```bash
-npm run dev
+npm --prefix afterframe run dev
 ```
 
 Open <http://localhost:4173> in desktop Chrome or Edge. No `npm install`, API keys or account are required. Do not open `index.html` with a `file://` URL; browser storage and sample file loading may be restricted there.
 
 ```bash
-npm run check
+npm --prefix afterframe run check
 ```
 
-This checks the syntax of `app.js` and the local development server. An alternative is `python -m http.server 4173`.
+This checks the syntax of `afterframe/app.js` and the local development server. An alternative is to run `python -m http.server 4173 --directory afterframe` from the repository root.
 
 ## Guided demo
 
@@ -72,13 +72,13 @@ A rejected file leaves the previous asset in place. A readable asset that does n
 
 ## Production deployment
 
-The app is hosted as static files. In Vercel, import the GitHub repository and set **Root Directory** to `afterframe` with the **Other** framework preset. [`vercel.json`](vercel.json) disables install and build commands and publishes `.` directly. No environment variables, server process or URL rewrites are needed. Vercel serves the site over HTTPS; app and asset paths are relative.
+The app is hosted as static files. In Vercel, import the GitHub repository and set **Root Directory** to `afterframe` with the **Other** framework preset. [`afterframe/vercel.json`](afterframe/vercel.json) sets `framework` to `null` (no framework preset), disables install and build commands, and publishes `.` directly. No environment variables, server process or URL rewrites are needed. Vercel serves the site over HTTPS; app and asset paths are relative.
 
 Changing browser origin (hostname, protocol or port) starts a separate local workspace. Existing records and uploads do not sync between devices.
 
 ## Assets and licenses
 
-DM Sans, Manrope, Big Shoulders and IBM Plex Mono are served locally from `assets/`. The font license texts are included alongside the fonts; each is under the SIL Open Font License 1.1. The bundled sample records are fictional; the demo audio is an original synthetic sample. Review rights and attribution for any files you add.
+DM Sans, Manrope, Big Shoulders and IBM Plex Mono are served locally from `afterframe/assets/`. The font license texts are included alongside the fonts; each is under the SIL Open Font License 1.1. The bundled sample records are fictional; the demo audio is an original synthetic sample. Review rights and attribution for any files you add.
 
 ## Known limitations
 
