@@ -108,7 +108,7 @@ function persist(){
   }catch{storageError=true;return false}
 }
 function notify(msg){
-  toastNode.dataset.transient=String(msg==='File inspected. Checks updated.'||msg==='Release updated.'||msg==='Release created. Add your assets to begin.');if(storageError)msg+=" Changes are session only. Local records could not be read or saved.";clearTimeout(toastTimer);toastNode.innerHTML=`<div class="toast">${esc(msg)}</div>`;toastTimer=setTimeout(()=>toastNode.innerHTML='',4000)}
+  toastNode.dataset.transient=String(msg.startsWith('Checks updated.')||msg==='Release updated.'||msg==='Release created. Add your assets to begin.');if(storageError)msg+=" Changes are session only. Local records could not be read or saved.";clearTimeout(toastTimer);toastNode.innerHTML=`<div class="toast">${esc(msg)}</div>`;toastTimer=setTimeout(()=>toastNode.innerHTML='',4000)}
 function coverSrc(r){return r.cover?.key&&urls.get(r.cover.key)||r.cover?.src||r.art||''}
 function checks(r){const c=r.cover,m=r.media, song=r.type==='Song';return [
 {title:'Cover artwork',ok:!!c&&(song?c.width===c.height&&c.width>=1000:c.width/c.height>=1.6&&c.width>=1000&&c.height>=560),detail:c?`${c.width} × ${c.height} px · ${song?'square, at least 1,000 px':'landscape, at least 1,000 × 560 px and 1.6∶1'}`:`Upload ${song?'square cover art (1,000 px minimum)':'landscape artwork (1,000 × 560 px minimum, ratio ≥ 1.6)'}.`},
@@ -306,7 +306,7 @@ function render(){
     ${wordmark('desk')}${deskNav(upcoming)}
   </div></header>
   <main class="wrap content">${view==='desk'?`
-    <div class="intro"><div><div class="mono muted">Nacre Studio / Release operations</div><h1>Release desk.</h1></div>
+    <div class="intro"><div><div class="mono muted">Nacre Studio<span> / Release operations</span></div><h1>Release desk.</h1></div>
       <div class="actions">${btn('New release','new','plus','primary')}</div>
     </div>
     ${upcoming.length?spotlight(upcoming[0]):''}
@@ -396,7 +396,7 @@ function renderDrawer(celebrate=false){
   const links=[['overview','Overview'],['preflight','Preflight']];
   if(r.type==='Song')links.push(['teaser','Teaser Studio']);
   const src=coverSrc(r);
-  overlay.innerHTML=`<aside class="drawer ${studio?'studio':''} ${previousTab?'continuing':''} ${celebrate?'celebrate':''}" role="dialog" aria-modal="true" aria-label="${esc(r.title)} release details">
+  overlay.innerHTML=`<aside class="drawer ${studio?'studio':''} ${celebrate?'celebrate':''}" role="dialog" aria-modal="true" aria-label="${esc(r.title)} release details">
     <div class="drawer-top"><div class="wrap">
       ${wordmark('close')}
       <div class="tabs" role="tablist" aria-label="Release sections">
@@ -432,13 +432,13 @@ function renderDrawer(celebrate=false){
   syncPending(r);
   if(tab==='teaser')initTeaser(r)
 }
-function overviewHTML(r){return `<div class="detail-grid block"><div class="panel"><div class="mono muted">Release date</div><p><strong>${fmt(r.date)}</strong></p></div><div class="panel"><div class="mono muted">Readiness</div><p><strong>${checks(r).filter(x=>x.ok).length} of 3 checks</strong></p></div></div><div class="panel block"><h3>Release notes</h3><p class="small" style="white-space:pre-wrap">${esc(r.notes||'No release notes yet.')}</p></div><div class="panel block"><h3>Production credits</h3><p class="small" style="white-space:pre-wrap">${esc(r.credits||'No credits entered yet.')}</p></div><div class="panel block"><div class="section-head"><div><h3>Before it goes live</h3><p>Three checks decide readiness.</p></div>${tag(r)}</div>${checkList(r)}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${btn('Run preflight','tab','arrow','primary','data-value="preflight"')}${r.type==='Song'?btn('Teaser Studio','tab','spark','','data-value="teaser"'):''}</div></div>`}
+function overviewHTML(r){return `<div class="detail-grid block"><div class="panel"><div class="mono muted">Release date</div><p><strong>${fmt(r.date)}</strong></p></div><div class="panel"><div class="mono muted">Readiness</div><p><strong>${checks(r).filter(x=>x.ok).length} of 3 checks</strong></p></div></div><div class="panel block"><h3>Release notes</h3><p class="small" style="white-space:pre-wrap">${esc(r.notes||'No release notes yet.')}</p></div><div class="panel block"><h3>Production credits</h3><p class="small" style="white-space:pre-wrap">${esc(r.credits||'No credits entered yet.')}</p></div><div class="panel block"><div class="section-head"><div><h3>Before it goes live</h3><p>Three checks decide readiness.</p></div></div>${checkList(r)}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${btn('Run preflight','tab','arrow','primary','data-value="preflight"')}${r.type==='Song'?btn('Teaser Studio','tab','spark','','data-value="teaser"'):''}</div></div>`}
 function checkList(r){return checks(r).map(c=>`<div class="check-row"><span class="${c.ok?'pass':'fail'}">${icon(c.ok?'checkcircle':'alert',19)}</span><div class="grow"><b>${esc(c.title)}</b><small>${esc(c.detail)}</small></div><span class="mono ${c.ok?'pass':'fail'}">${c.ok?'Pass':'Fix'}</span></div>`).join('')}
 function fileButtons(r,key){
   const cover=key==='cover',a=r[key],kind=cover?'image':r.type==='Song'?'audio':'video';
   const action=a?'Replace':'Upload';
   return `<label class="btn upload-label ${cover?'primary':''}">${icon('upload',15)} ${action}${cover?' artwork':''}
-    <input type="file" data-upload="${key}" accept="${kind}/*" aria-label="${action} ${cover?'cover artwork':kind+' master'}">
+    <input type="file" data-upload="${key}" accept="${kind}/*" aria-label="${action} ${cover?'artwork':kind+' master'}">
   </label>${a?`<button class="icon-btn" data-action="remove-asset" data-value="${key}" aria-label="Remove ${key}" title="Remove ${key}">${icon('trash',16)}</button>`:''}`;
 }
 function coverPanel(r,ok){
@@ -458,9 +458,9 @@ function coverPanel(r,ok){
     <div class="comparison">
       <figure><div class="detected" style="aspect-ratio:${aspect};max-width:${aspect*32}vh;--crop-w:${Math.min(100,100*ratio/aspect)}%;--crop-h:${Math.min(100,100*aspect/ratio)}%">
         <img src="${src}" alt="Current artwork">${mismatch?'<i></i>':''}</div>
-        <figcaption class="mono">Detected ${a.width} × ${a.height}</figcaption></figure>
+        <figcaption class="mono">Detected <span>${a.width} × ${a.height}</span></figcaption></figure>
       <figure><div class="expected" style="aspect-ratio:${ratio};max-width:${ratio*32}vh"><img src="${expected}" alt="${sample?'Sample square cover':'Example framing only'}"></div>
-        <figcaption class="mono">Expected ≥ ${song?'1000 × 1000':'1000 × 560'}</figcaption></figure>
+        <figcaption class="mono">Expected <span>≥ ${song?'1000 × 1000':'1000 × 560'}</span></figcaption></figure>
     </div>`}
     <div class="asset-actions">${fileButtons(r,'cover')}${sample?btn('Use sample cover','sample-cover','','sample'):''}</div>
     <div class="file-error" role="alert" hidden></div>
@@ -500,7 +500,7 @@ function teaserHTML(r){if(!checks(r).every(x=>x.ok))return `<div class="panel em
     <div class="monitor">
       <div class="mono">Preview / 9:16 / 720 × 1280</div>
       <div class="teaser-canvas">
-        <canvas id="teaser-canvas" width="720" height="1280" aria-label="Vertical teaser preview"></canvas>
+        <canvas id="teaser-canvas" width="720" height="1280" aria-label="Vertical teaser preview of ${esc(r.title)} by ${esc(r.artist||'Independent')}, ${fmt(r.date)}"></canvas>
         <video id="teaser-video" aria-label="Exported teaser" controls playsinline hidden></video>
       </div>
       <div class="mono monitor-time"><i></i><span id="transport">Still frame</span> / <span id="clock">00:07.00</span></div>
@@ -516,15 +516,16 @@ function teaserHTML(r){if(!checks(r).every(x=>x.ok))return `<div class="panel em
           <div id="wave-strip" aria-hidden="true"></div>
           <div class="selection"><i class="needle"></i></div>
           <div class="seek-track"></div>
-          <input id="excerpt" disabled type="range" min="0" max="0" step="0.1" value="0" aria-label="Excerpt start time">
+          <input id="excerpt" disabled type="range" min="0" max="0" step="0.1" value="0" aria-label="Audio excerpt start time">
         </div>
         <div class="excerpt-range mono"><span>In <b id="excerpt-start">0:00.0</b></span><span>Out <b id="excerpt-end">0:15.0</b></span><span>Length<b>15.0 s</b></span></div>
       </div>
       <div class="edit-section">
-        <div class="mono">02 / Export</div>
-        <div class="source"><span>Vertical video · 720 × 1280</span><span id="format" class="mono">Video</span></div>
-        <div id="teaser-msg" role="status">Loading audio and artwork…</div>
-        <div id="record-progress" hidden><span></span><output id="elapsed"></output></div>
+        <div class="mono export-title">02 / Export <span id="format">Video</span></div>
+        <div class="export-status">
+          <div id="teaser-msg" role="status">Loading audio and artwork…</div>
+          <div id="record-progress" hidden><span></span><output id="elapsed" aria-live="off"></output></div>
+        </div>
         <div class="teaser-buttons">
           ${btn('Preview','preview','play','','id="preview-btn" disabled')}
           ${btn('Stop','stop','pause','','id="stop-btn" hidden')}
@@ -666,7 +667,9 @@ async function uploadFile(r,key,file,sample=false){
       renderDrawer(!wasReady&&checks(r).every(c=>c.ok));
       $('.inspection[data-check="'+key+'"]')?.classList.add('updated');
     }
-    notify(durable?'File inspected. Checks updated.':'File inspected. Available this session only.');
+    const passed=checks(r).filter(c=>c.ok).length;
+    const progress=passed===3?'Ready to launch.':`${passed} of 3 checks passed.`;
+    notify(`Checks updated. ${progress}${durable?'':' File available this session only.'}`);
   }catch(e){
     if(current()){
       const message=(e.message||'Inspection failed.')+(r[key]?' Previous file retained.':'');
@@ -732,6 +735,8 @@ function prepareCover(image){
   c.putImageData(pixels,0,0);
   return frame;
 }
+// Keep bars and gaps visible when the 720px frame is scaled down on phones.
+const waveformBars=68;
 function drawTeaser(t,elapsed=0){
   if(!t.image)return;
   const c=ctx2(t.canvas),ink='#fffdf6',coral='#ff997e';
@@ -775,9 +780,10 @@ function drawTeaser(t,elapsed=0){
   c.save();
   c.translate(0,-60*exit);
   c.globalAlpha=ease(2.62,.58)*(1-exit);
-  mono(28);c.fillStyle=ink;
+  mono(32);c.fillStyle=ink;
   c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=6;
-  c.fillText(artist+'  /  '+r.id,72,artistY,540);
+  const credit=artist+'  /  '+r.id;
+  c.fillText(c.measureText(credit).width<=540?credit:artist,72,artistY,540);
   c.font=font;c.letterSpacing=spacing;
   lines.forEach((line,i)=>{
     const enter=ease(2.93+i*.13,.73);
@@ -793,7 +799,7 @@ function drawTeaser(t,elapsed=0){
     }
     c.restore();
   });
-  mono(30);c.globalAlpha=ease(3.6,.6)*(1-exit);
+  mono(33);c.globalAlpha=ease(3.6,.6)*(1-exit);
   c.fillText((r.released?'RELEASED ':'OUT ')+date,72,923,544);
   c.restore();
 
@@ -807,7 +813,7 @@ function drawTeaser(t,elapsed=0){
   c.fillStyle=ink;c.font='800 61px Manrope,sans-serif';
   c.fillText(fmt(r.date,{month:'long'}),277,789,327);
   c.fillText(r.date.slice(0,4),277,857);
-  mono(28);c.fillText(artist,73,926,535);
+  mono(32);c.fillText(artist,73,926,535);
   c.restore();
 
   // Selected PCM supplies the contour. A live analyser supplies the moving pulse.
@@ -820,12 +826,12 @@ function drawTeaser(t,elapsed=0){
   t.level=t.running ? .76*(t.level||0)+.24*Math.min(1,Math.sqrt(power/512)*7):.55;
   const played=Math.min(1,elapsed/15);
   c.globalAlpha=ease(.3,.6);
-  for(let i=0;i<136;i++){
-    const distance=Math.abs(i/136-played);
+  for(let i=0;i<waveformBars;i++){
+    const distance=Math.abs(i/waveformBars-played);
     const accent=t.running?Math.max(0,1-distance*9)*t.level:0;
     const h=2+(t.envelope?.[i]||0)*(13+22*t.level+34*accent);
-    c.fillStyle=i/136<played?coral:ink;
-    c.fillRect(74+i*4,997-h/2,2,h);
+    c.fillStyle=i/waveformBars<played?coral:ink;
+    c.fillRect(74+i*8,997-h/2,4,h);
   }
   c.globalAlpha=1-ease(0,.42)+ease(14.55,.45);
   c.fillStyle='#0d1516';c.fillRect(0,0,720,1280);
@@ -834,8 +840,8 @@ function drawTeaser(t,elapsed=0){
 function excerptEnvelope(t){
   const audio=t.buffer,pcm=audio.getChannelData(0);
   const right=audio.numberOfChannels>1?audio.getChannelData(1):pcm;
-  const span=audio.sampleRate*15/136;
-  const envelope=new Float32Array(136);
+  const span=audio.sampleRate*15/waveformBars;
+  const envelope=new Float32Array(waveformBars);
   for(let i=0;i<envelope.length;i++){
     const start=Math.floor(t.offset*audio.sampleRate+i*span);
     let power=0;
@@ -855,7 +861,7 @@ async function initTeaser(r){const canvas=$('#teaser-canvas');if(!canvas)return;
   await Promise.all([document.fonts.load('800 96px Manrope'),document.fonts.load('720 100px "Big Shoulders"'),document.fonts.load('500 22px "IBM Plex Mono"')]).catch(()=>{});
   if(!t.active)return;
   controlsRunning(t,false);
-  setTeaserMessage(!t.mime?unsupported:Number(input.max)===0?'The full 15-second track is selected.':matchMedia('(pointer:coarse), (max-width:690px)').matches?'Drag the highlighted section to choose your excerpt.':'Drag the selection. Arrow keys move 0.1 s, Shift + arrow moves 1 s.');
+  setTeaserMessage(!t.mime?unsupported:Number(input.max)===0?'The full 15-second track is selected.':matchMedia('(pointer:coarse), (max-width:690px)').matches?'Tap the track to seek or drag the selection.':'Drag the selection. Arrow keys move 0.1 s, Shift + arrow moves 1 s.');
   
   t.image=prepareCover(t.image);
   setupWaveform(t)}catch(e){if(t.active)setTeaserMessage((e.message||'Unable to prepare teaser.')+' Check your files or try desktop Chrome or Edge.')}}
@@ -995,7 +1001,7 @@ function endRun(t,run,message,success=false){
     controlsRunning(t,false);
     drawTeaser(t);
     setTeaserMessage(message);
-    if(restoreFocus)$(success?'#download-btn':run.record?'#record-btn':'#preview-btn').focus({preventScroll:true});
+    if(restoreFocus)$(success?'#download-btn':run.record?'#record-btn':'#preview-btn').focus();
   }
 }
 function finishPlayback(t){
@@ -1052,7 +1058,7 @@ async function playTeaser(record){
   clearDownload(t);
   controlsRunning(t,true);
   $('#record-progress span').style.width='0%';
-  $('#stop-btn').focus({preventScroll:true});
+  $('#stop-btn').focus();
   try{
     run.timer=setTimeout(()=>endRun(t,run,'Audio could not start. Check browser playback permissions.'),5000);
     await t.ctx.resume();
@@ -1147,7 +1153,16 @@ async function hydrate(){
 // Interaction layer — event delegation keeps render cycles deterministic.
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const action=b.dataset.action;const r=byId(selected);if(b.tagName==='BUTTON'&&b.closest('form')&&b.type==='submit'&&action!=='cancel-form')return;switch(action){
     case'layout':case'month':case'today':case'pick-day':case'all-days':calendarAction(action,b);break;
-    case'theme':toggleTheme();break;case'desk':view='desk';render();break;case'guide':view='guide';render();window.scrollTo(0,0);break;case'focus-search':view='desk';render();$('#query').focus();$('#release-section').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});break;case'new':selected=null;showForm();break;case'period':period=b.dataset.value;
+    case'theme':toggleTheme();break;case'desk':case'guide':{
+      view=action;
+      render();
+      window.scrollTo(0,0);
+      const heading=$('main h1');
+      heading.tabIndex=-1;
+      heading.focus({preventScroll:true});
+      break;
+    }
+    case'focus-search':view='desk';render();$('#query').focus();$('#release-section').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});break;case'new':selected=null;showForm();break;case'period':period=b.dataset.value;
   for(const item of $$('.seg button')){
     item.classList.toggle('active',item===b);
     item.setAttribute('aria-pressed',String(item===b))
