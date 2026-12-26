@@ -217,6 +217,22 @@ window.afterframeMotion = (() => {
   function rows(delay = 0) {
     all('#release-rows .release-row').slice(0, 6).forEach((el,i) => rise(el, delay + 48*i));
   }
+  function prints(delay = 0) {
+    all('.work').slice(0,6).forEach((el,i) => {
+      mask(el.querySelector('.work-print'), delay + 55*i, 545);
+      type(el.querySelector('.work-name'), delay + 85 + 55*i);
+    });
+  }
+  function listening(trackChange = false) {
+    if (!enabled()) return;
+    if (!trackChange) {
+      mask(one('.turntable'), 0, 515);
+      rise(one('.station-queue'), 130);
+    }
+    mask(one('.sleeve'), 20);
+    type(one('.transport h3'), 55);
+    play(one('.vinyl'), {transform:['translateX(-42%)','none']}, 790, 105);
+  }
   function entrance(first = false) {
     if (!enabled()) return;
     const cue = first ? 140 : 0;
@@ -230,6 +246,7 @@ window.afterframeMotion = (() => {
     rise(one('.countdown strong'), cue + 240);
     rise(one('.filters'), cue + 275);
     rows(cue + 310);
+    prints(cue + 210);
     mask(one('.guide'), 105);
   }
 
@@ -328,6 +345,7 @@ window.afterframeMotion = (() => {
     mask(one('.release-table'), layout ? 125 : 0, 475);
     type(one('.month-bar h2'), 110);
     if (!before.size) rows(75);
+    prints(80);
   }
 
   function theme(button, change) {
@@ -341,7 +359,7 @@ window.afterframeMotion = (() => {
       if (enabled()) root.animate(
         {clipPath:['circle(0' + origin, 'circle(' + radius + origin]},
         {pseudoElement:'::view-transition-new(root)', duration:compact.matches ? 335 : 595,
-         easing:'cubic-bezier(.5,.04,.16,1)', fill:'both'}
+         easing:'cubic-bezier(.5,.04,.16,1)'}
       );
     }, () => {});
     transition.finished.finally(() => { if (themeChange === transition) themeChange = null; });
@@ -357,8 +375,9 @@ window.afterframeMotion = (() => {
   }
   document.addEventListener('pointermove', event => {
     if (!fine.matches || !enabled() || event.pointerType === 'touch') return;
-    const area = event.target.closest('.hero-visual');
+    const area = event.target.closest('.hero-visual,.work-print,.sleeve');
     if (!area) return plane && resetDepth();
+    if (plane && !area.contains(plane)) resetDepth();
     plane = area.querySelector('img');
     if (!plane) return;
     cancelAnimationFrame(pointerFrame);
@@ -379,5 +398,5 @@ window.afterframeMotion = (() => {
     delete root.dataset.opening;
     one('#opening')?.remove();
   }
-  return {entrance, artwork, deskArt, detailArt, detail, back, catalog, theme};
+  return {entrance, artwork, deskArt, detailArt, detail, back, catalog, theme, listening};
 })();

@@ -116,6 +116,39 @@ function persist(){
 function notify(msg){
   toastNode.dataset.transient=String(msg.startsWith('Checks updated.')||msg==='Release updated.'||msg==='Release created. Add your assets to begin.');if(storageError)msg+=" Changes are session only. Local records could not be read or saved.";clearTimeout(toastTimer);toastNode.innerHTML=`<div class="toast">${esc(msg)}</div>`;toastTimer=setTimeout(()=>toastNode.innerHTML='',4000)}
 function coverSrc(r){return r.cover?.key&&urls.get(r.cover.key)||r.cover?.src||r.art||''}
+// Sample the local cover once per source. Prefer coloured midtones over
+// borders, highlights and type. Only the surrounding paper receives the tint.
+const coverTones=new Map();
+document.addEventListener('load',event=>{
+  const img=event.target;
+  if(!img.matches?.('.hero-art,.work-print img,.overview-art,.detected img,.approved-art,.sleeve img'))return;
+  const surface=img.closest('.hero,.work,.drawer,#listening');
+  if(!surface)return;
+  const src=img.currentSrc;
+  let tone=coverTones.get(src);
+  if(!tone){
+    const tile=document.createElement('canvas');
+    tile.width=tile.height=16;
+    try{
+      const ctx=tile.getContext('2d');
+      ctx.drawImage(img,0,0,16,16);
+      const pixels=ctx.getImageData(0,0,16,16).data;
+      const sum=[0,0,0];
+      let weight=0;
+      for(let i=0;i<pixels.length;i+=4){
+        const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+        const chroma=Math.max(r,g,b)-Math.min(r,g,b);
+        const w=(chroma+8)**2*pixels[i+3];
+        sum[0]+=r*w;sum[1]+=g*w;sum[2]+=b*w;weight+=w;
+      }
+      if(!weight)return;
+      tone='rgb('+sum.map(n=>Math.round(n/weight)).join(' ')+')';
+      if(coverTones.size>=64)coverTones.delete(coverTones.keys().next().value);
+      coverTones.set(src,tone);
+    }catch{return}
+  }
+  surface.style.setProperty('--art-tone',tone);
+},true);
 function checks(r){const c=r.cover,m=r.media, song=r.type==='Song';return [
 {title:'Cover artwork',ok:!!c&&(song?c.width===c.height&&c.width>=1000:c.width/c.height>=1.6&&c.width>=1000&&c.height>=560),detail:c?`${c.width} × ${c.height} px · ${song?'square, at least 1,000 px':'landscape, at least 1,000 × 560 px and 1.6∶1'}`:`Upload ${song?'square cover art (1,000 px minimum)':'landscape artwork (1,000 × 560 px minimum, ratio ≥ 1.6)'}.`},
 {title:song?'Audio master':'Video master',ok:!!m&&Number.isFinite(m.duration)&&(song?m.mime?.startsWith('audio/')&&m.duration>=15:m.mime?.startsWith('video/')&&m.duration>0&&m.width>=640),detail:m?`${preciseSec(Math.floor((m.duration||0)*10)/10)} duration${m.width?` · ${m.width} × ${m.height} px`:''} · ${song?'minimum 15 seconds':'minimum 640 px width'}`:`Upload a readable ${song?'audio':'video'} file.`},
@@ -196,8 +229,7 @@ function toggleTheme(){
 systemTheme.addEventListener('change',applyTheme);
 applyTheme();
 function wordmark(action){
-  return `<button class="brand" data-action="${action}" aria-label="Afterframe release desk"><img src="assets/favicon.svg" alt="">AFTERFRAME<span>.</span></button>
-    <span class="strap mono">Track / Validate / Launch</span>`;
+  return `<button class="brand" data-action="${action}" aria-label="Afterframe release desk"><img src="assets/favicon.svg" alt="">AFTERFRAME<span>.</span></button>`;
 }
 function deskNav(upcoming){
   const release=upcoming[0]||data[0];
@@ -216,7 +248,7 @@ function deskNav(upcoming){
 let catalogView='list',calendarMonth=day().slice(0,7),calendarDay='';
 function viewOptions(){
   return `<div class="view-switch" role="group" aria-label="Catalog view">
-    ${[['list','List','M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10'],['calendar','Calendar','M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 14h2m4 0h2M8 17h2']].map(([key,label,path])=>
+    ${[['gallery','Gallery','M3 4h10v16H3zM17 4h4v7h-4zM17 15h4v5h-4z'],['list','List','M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10'],['calendar','Calendar','M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 14h2m4 0h2M8 17h2']].map(([key,label,path])=>
       `<button data-action="layout" data-value="${key}" aria-label="${label}" aria-pressed="${catalogView===key}">
         <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg><span>${label}</span></button>`).join('')}
   </div>`;
@@ -305,11 +337,12 @@ function calendarAction(action,button){
   (target&&!target.disabled?target:$('.today-btn'))?.focus({preventScroll:true});
 }
 function render(){
+  radio.sync();
   const upcoming=data.filter(r=>!past(r)).sort(byDate);
   const periods=[['upcoming','Upcoming',upcoming.length],['past','Past',data.length-upcoming.length],['all','All releases',data.length]];
   const menu=(id,options,chosen)=>`<select class="field" id="${id}-filter" aria-label="Filter by ${id}">${options.map(s=>`<option ${s===chosen?'selected':''}>${s}</option>`).join('')}</select>`;
   app.innerHTML=`<header class="topbar"><div class="wrap">
-    ${wordmark('desk')}${deskNav(upcoming)}
+    ${wordmark('desk')}${deskNav(upcoming)}${radio.mini()}
   </div></header>
   <main class="wrap content">${view==='desk'?`
     <div class="intro"><div><div class="mono muted">Nacre Studio<span> / Release operations</span></div><h1>Release desk<span>.</span></h1></div>
@@ -333,17 +366,40 @@ function render(){
       <footer class="foot mono"><span id="result-count" aria-live="polite"></span><span>${storageError?'Session only':'Saved on this device'}</span></footer>
     </section>`:guideHTML()}</main>`;
   if(view==='desk')renderRows();
+  else radio.refresh();
 }
 function renderRows(){
   const root=$('#release-rows');
   if(!root)return;
   const rows=filtered();
   const calendar=catalogView==='calendar';
+  const gallery=catalogView==='gallery';
   $('.content').classList.toggle('calendar-view',calendar);
-  $('.table-head').hidden=calendar;
-  if(calendar){renderCalendar(root,rows);return}
-  $('#result-count').textContent=`${rows.length} ${rows.length===1?'release':'releases'}`;
-  root.innerHTML=rows.map(releaseRow).join('')||emptyCatalog();
+  $('.content').classList.toggle('gallery-view',gallery);
+  $('.table-head').hidden=calendar||gallery;
+  if(calendar)renderCalendar(root,rows);
+  else{
+    $('#result-count').textContent=`${rows.length} ${rows.length===1?'release':'releases'}`;
+    root.innerHTML=rows.map(gallery?galleryWork:releaseRow).join('')||emptyCatalog();
+  }
+  radio.refresh();
+}
+function galleryWork(r,index){
+  const src=coverSrc(r),id=esc(r.id);
+  const count=checks(r).filter(check=>check.ok).length;
+  return `<article class="work">
+    <button class="work-open" data-action="open" data-id="${id}">
+      <span class="work-print">
+        ${src?`<img data-art="${id}" src="${esc(src)}" alt="" loading="${index<4?'eager':'lazy'}">`:
+          `<span class="work-type">${esc(r.title.slice(0,2))}</span>`}
+      </span>
+      <span class="work-meta mono"><span>${id} &nbsp;/&nbsp; ${r.type}</span><time datetime="${r.date}">${fmt(r.date)}</time></span>
+      <span class="work-name">${esc(r.title)}${icon('arrow',24)}</span>
+      <span class="work-by"><span>${esc(r.artist||'Independent')}</span>${tag(r)}</span>
+      <span class="work-checks mono">${count}/3 checks &nbsp;·&nbsp; ${timeToRelease(r)}</span>
+    </button>
+    ${r.type==='Song'&&r.media?radio.trackButton(r):''}
+  </article>`;
 }
 function releaseRow(r){
     const results=checks(r),n=results.filter(c=>c.ok).length,src=coverSrc(r);
@@ -394,6 +450,7 @@ function renderDrawer(celebrate=false){
         ${links.map(([v,l])=>`<button role="tab" aria-controls="detail-body" tabindex="${tab===v?0:-1}" aria-selected="${tab===v}" data-action="tab" data-value="${v}">${l}</button>`).join('')}
       </div>
       ${studio?'':themeButton()}
+      ${radio.mini()}
     </div></div>
     <div class="drawer-scroll"><div class="wrap">
       <div class="detail-title">
@@ -411,6 +468,7 @@ function renderDrawer(celebrate=false){
     </div></div>
   </aside>`;
   $('.drawer-bottom').before(toastNode);
+  radio.refresh();
   const activeTab=$('[role=tab][aria-selected=true]');
   if(previousTab===tab&&!celebrate)$('.drawer-scroll').scrollTop=scroll;
   if(celebrate&&matchMedia('(max-width:690px)').matches){
@@ -541,10 +599,11 @@ function closeOverlay(){
   let target=lastFocus;
   if(!target?.isConnected||!target.offsetWidth){
     const id=target?.dataset.id;
-    target=id?$$('.release-row,.calendar-entry').find(row=>row.dataset.id===id&&row.offsetWidth):null;
+    target=id?$$('.release-row,.calendar-entry,.work-open').find(row=>row.dataset.id===id&&row.offsetWidth):null;
   }
   (target||$('.seg .active')||$('.brand'))?.focus();
   if(id)studioMotion.back(from,id,target);
+  radio.refresh();
   lastFocus=null}
 function showForm(r=null){document.body.append(toastNode);toastNode.replaceChildren();stopTeaser();if(!r)lastFocus=document.activeElement;app.inert=true;overlay.innerHTML=`<div class="overlay-bg" data-action="cancel-form"></div><section class="modal" role="dialog" aria-modal="true" aria-label="${r?'Edit release':'New release'}"><button class="icon-btn close" data-action="cancel-form" aria-label="Close form">${icon('close')}</button><div class="mono muted" style="margin-bottom:7px">Release desk / ${r?'Edit':'Create'}</div><h2>${r?'Edit release':'New release'}</h2><form id="release-form"><div class="form-grid"><label class="full">Title<input name="title" required maxlength="80" value="${esc(r?.title||'')}" placeholder="e.g. A new transmission"></label><label>Release type<select name="type" ${r?.released?'disabled':''}><option ${r?.type==='Song'?'selected':''}>Song</option><option ${r?.type==='Film'?'selected':''}>Film</option></select></label><label>Release date<input name="date" type="date" min="0001-01-01" max="9999-12-31" required value="${esc(r?.date||day(1))}"></label><label class="full">Artist / studio<input name="artist" maxlength="80" value="${esc(r?.artist||'')}" placeholder="Independent artist"></label><label class="full">Production credits<textarea name="credits" maxlength="1000" placeholder="Music, direction, editing…">${esc(r?.credits||'')}</textarea></label><label class="full">Release notes<textarea name="notes" maxlength="1000" placeholder="A little context for your team…">${esc(r?.notes||'')}</textarea></label></div><p class="small" style="margin-top:10px">Title and date are required. Add credits and both assets to pass preflight.</p><div class="form-actions">${btn('Cancel','cancel-form','','','type="button"')}<button class="btn primary" type="submit">${r?'Save changes':'Create release'} ${icon('arrow',15)}</button></div></form></section>`;document.body.style.overflow='hidden';$('#release-form').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.currentTarget);const title=String(f.get('title')).trim();if(!title||!validDate(f.get('date'))){
   const field=e.currentTarget.elements.namedItem(!title?'title':'date');
@@ -943,6 +1002,7 @@ function monitorState(label,seconds=7){
 }
 function controlsRunning(t,active){
   if(teaser!==t)return;
+  radio.refresh();
   $('#preview-btn').disabled=active;
   $('#record-btn').disabled=active||!t.mime;
   $('#excerpt').disabled=active||Number($('#excerpt').max)===0;
@@ -1051,6 +1111,7 @@ async function playTeaser(record){
   const t=teaser;
   if(!t?.buffer||t.run||!t.active)return;
   if(record&&!t.mime){setTeaserMessage(unsupported);return}
+  radio.pause();
   const run=t.run={record};
   clearDownload(t);
   controlsRunning(t,true);
@@ -1170,7 +1231,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
   studioMotion.catalog(renderRows,false);break;case'clear':calendarDay='';query='';statusFilter='All statuses';typeFilter='All types';period='all';render();$('#query').focus();break;case'jump':openRelease(b.dataset.id,b.dataset.value);break;case'inspect':openRelease(b.dataset.id,'preflight');break;case'open':openRelease(b.dataset.id);break;case'close':closeOverlay();break;case'tab':if(b.dataset.value===tab)break;tab=b.dataset.value;renderDrawer();break;case'edit':if(r)showForm(r);break;case'cancel-form':e.preventDefault();if(r){renderDrawer()}else closeOverlay();break;case'delete':if(r&&confirm(`Delete “${r.title}” and its stored files from this device? This cannot be undone.`)){data=data.filter(x=>x.id!==r.id);if(persist())for(const k of ['cover','media'])if(r[k]?.key)delFile(r[k].key);render();closeOverlay();notify('Release deleted.')}break;case'release':if(r&&state(r)==='Ready'){stopTeaser();r.released=true;persist();render();renderDrawer();notify('Marked as released. No external publication was performed.')}break;case'unrelease':if(r){stopTeaser();r.released=false;persist();render();renderDrawer();notify('Release returned to active tracking.')}break;case'remove-asset':if(r){const k=b.dataset.value;pending.get(r)?.delete(k);const old=r[k];r[k]=null;r.released=false;if(persist()&&old?.key)delFile(old.key);render();renderDrawer();notify('Asset removed.')}break;case'sample-cover':if(r)await uploadFile(r,'cover',null,true);break;case'preview':await playTeaser(false);break;case'record':await playTeaser(true);break;case'stop':if(teaser)finishPlayback(teaser);break;case'download':downloadTeaser();break;case'reset':resetSamples();break;}});
 document.addEventListener('input',e=>{if(e.target.id==='query'){query=e.target.value;renderRows()}if(e.target.id==='excerpt')updateExcerpt(teaser)});
 document.addEventListener('change',e=>{if(e.target.id==='status-filter'){statusFilter=e.target.value;renderRows()}if(e.target.id==='type-filter'){typeFilter=e.target.value;renderRows()}if(e.target.dataset.upload){const r=byId(selected);if(r){uploadFile(r,e.target.dataset.upload,e.target.files[0]);e.target.value=''}}});
-document.addEventListener('keydown',e=>{if(e.target.matches('[role=tab]')&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
+document.addEventListener('keydown',e=>{if($('#listening').open)return;
+  if(e.target.matches('[role=tab]')&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
     e.preventDefault();
     const tabs=$$('[role=tab]'),i=tabs.indexOf(e.target);
     tabs[e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length].click()
@@ -1186,5 +1248,8 @@ function refreshDate(){
 }
 setInterval(refreshDate,30000);
 document.addEventListener('visibilitychange',refreshDate);
+const radio=typeof createStudioRadio==='function'?createStudioRadio():{
+  sync(){},refresh(){},pause(){},mini:()=>'',trackButton:()=>''
+};
 if(readError)notify('Showing demo data.');
 hydrate();

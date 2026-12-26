@@ -6,7 +6,9 @@
 
 ## Workflow
 
-- **Release Desk** tracks upcoming, overdue and released projects. Switch between list and calendar with the same search and filters. The desk opens in light mode and remembers your theme choice.
+- **Release Desk** tracks upcoming, overdue and released projects. Gallery, List and Calendar share the same search and filters. The desk opens in light mode and remembers your theme choice.
+- **Gallery** opens a release when you select its artwork. Use the play button on a song to listen without leaving the catalog.
+- **Studio Radio** plays the sample tracks and your uploaded song masters. Select the waveform in the header to expand the player, choose a track, seek or adjust the volume. Minimize it or press **Escape** to keep listening as you work. Teaser previews, recording and exported video playback pause the radio. Resume it when you're ready.
 - The title sequence plays once per tab session. Click, tap or press **Escape** to skip it. Your system's reduced motion setting disables the introduction and animated transitions.
 - **Preflight** checks artwork dimensions, playable media duration and credits. To try it, open *Residual Frequencies* and choose **Use sample cover**.
 - **Teaser Studio** uses the cover and a waveform from the song. Drag the selection or use the arrow keys, preview the cut and export a 720 × 1280 video with audio.
