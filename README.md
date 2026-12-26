@@ -2,12 +2,12 @@
 
 [Open the live app](https://after-frame-six.vercel.app/) · Plan song and film releases, check local media and cut a 15-second vertical song teaser in the browser.
 
-![Release Desk in light mode](afterframe/screenshots/release-desk.png)
+![Release Desk in Gallery view](afterframe/screenshots/gallery.png)
 
 ## Workflow
 
 - **Release Desk** tracks upcoming, overdue and released projects. Gallery, List and Calendar share the same search and filters. The desk opens in light mode and remembers your theme choice.
-- **Gallery** opens a release when you select its artwork. Use the play button on a song to listen without leaving the catalog.
+- **Gallery** is the default view. The first matching release fills the lead poster. Select its artwork for release details, use the check button to open Preflight or press Play to listen while browsing.
 - **Studio Radio** plays the sample tracks and your uploaded song masters. Select the waveform in the header to expand the player, choose a track, seek or adjust the volume. Minimize it or press **Escape** to keep listening as you work. Teaser previews, recording and exported video playback pause the radio. Resume it when you're ready.
 - The title sequence plays once per tab session. Click, tap or press **Escape** to skip it. Your system's reduced motion setting disables the introduction and animated transitions.
 - **Preflight** checks artwork dimensions, playable media duration and credits. To try it, open *Residual Frequencies* and choose **Use sample cover**.
@@ -16,8 +16,9 @@
 Sample dates are set on first use. **How it works → Reset sample releases** restores the samples after confirmation, keeping your own releases and uploads.
 
 <details>
-<summary>Calendar, Preflight, Teaser Studio and mobile screenshots</summary>
+<summary>List, Calendar, Preflight, Teaser Studio and mobile screenshots</summary>
 
+![Release Desk in List view](afterframe/screenshots/release-desk.png)
 ![Monthly calendar in dark mode](afterframe/screenshots/calendar-dark.png)
 ![Preflight artwork comparison](afterframe/screenshots/preflight.png)
 ![Teaser Studio preview and waveform](afterframe/screenshots/teaser-studio.png)

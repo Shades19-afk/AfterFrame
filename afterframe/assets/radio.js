@@ -36,6 +36,7 @@ function createStudioRadio(){
     </header>
     <div class="turntable">
       <div class="record" aria-hidden="true"><div class="vinyl"><img alt=""></div>
+        ${studioMotion.orbits?.()||''}
         <div class="sleeve"><img alt=""></div>
       </div>
       <section class="transport" aria-label="Now playing">
@@ -198,7 +199,11 @@ function createStudioRadio(){
         if(img.getAttribute('src')!==src)img.src=src;
       }
       $('.on-air',room).textContent=current?(active?'On air':'On deck')+'   /   '+current.id:'Studio Radio';
-      $('.transport h3',room).textContent=title;
+      const heading=$('.transport h3',room);
+      if(heading.dataset.title!==title){
+        heading.dataset.title=title;
+        heading.innerHTML=titleWords(title);
+      }
       $('.performer',room).textContent=current?(current.artist||'Independent'):'Add a song master in Preflight to listen here.';
       for(const button of $$('[data-radio=next],[data-radio=prev]'))button.disabled=tracks.length<2||blocked();
       seek.disabled=!current;
@@ -251,10 +256,14 @@ function createStudioRadio(){
     if(!button||button.disabled)return;
     const action=button.dataset.radio;
     if(action==='expand'){
+      const art=overlay.firstElementChild?
+        (current?.id===selected?studioMotion.detailArt():null):studioMotion.deskArt(current?.id);
+      const from=studioMotion.artwork(art);
       queue();
       room.showModal();
+      room.scrollTop=0;
       refresh();
-      studioMotion.listening?.();
+      studioMotion.listening?.(false,from);
     }else if(action==='collapse')room.close();
     else if(action==='mute'){
       muted=!muted;
@@ -269,12 +278,13 @@ function createStudioRadio(){
       if(resume)play();
     }else{
       const id=button.dataset.track;
-      if(id&&id!==current?.id){
+      const changing=id&&id!==current?.id;
+      if(changing){
         choose(tracks.find(r=>r.id===id));
-        if(room.open)studioMotion.listening?.(true);
       }
       if(playing())pause();
       else play();
+      if(changing&&room.open)studioMotion.listening?.(true);
     }
   });
   seek.addEventListener('input',()=>{

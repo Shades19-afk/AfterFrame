@@ -245,7 +245,7 @@ function deskNav(upcoming){
   </nav>`;
 }
 
-let catalogView='list',calendarMonth=day().slice(0,7),calendarDay='';
+let catalogView='gallery',calendarMonth=day().slice(0,7),calendarDay='';
 function viewOptions(){
   return `<div class="view-switch" role="group" aria-label="Catalog view">
     ${[['gallery','Gallery','M3 4h10v16H3zM17 4h4v7h-4zM17 15h4v5h-4z'],['list','List','M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10'],['calendar','Calendar','M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 14h2m4 0h2M8 17h2']].map(([key,label,path])=>
@@ -345,7 +345,7 @@ function render(){
     ${wordmark('desk')}${deskNav(upcoming)}${radio.mini()}
   </div></header>
   <main class="wrap content">${view==='desk'?`
-    <div class="intro"><div><div class="mono muted">Nacre Studio<span> / Release operations</span></div><h1>Release desk<span>.</span></h1></div>
+    <div class="intro"><div><div class="mono muted">Nacre Studio<span> / Release catalog</span></div><h1>Release desk<span>.</span></h1></div>
       <div class="actions">${btn('New release','new','plus','primary')}</div>
     </div>
     ${upcoming.length?spotlight(upcoming[0]):''}
@@ -383,8 +383,40 @@ function renderRows(){
     root.innerHTML=rows.map(gallery?galleryWork:releaseRow).join('')||emptyCatalog();
   }
   radio.refresh();
+  studioMotion.observePrints?.();
+}
+function titleWords(text){
+  return text.trim().split(/\s+/).map(word=>`<span class="title-word">${esc(word)}</span>`).join(' ');
+}
+function leadWork(r){
+  const results=checks(r),issue=results.findIndex(c=>!c.ok);
+  const action=['Resolve artwork','Check master','Add credits'][issue]||'Review release';
+  const src=coverSrc(r),id=esc(r.id);
+  const next=period==='upcoming'&&!query&&typeFilter==='All types'&&statusFilter==='All statuses';
+  return `<article class="work edition">
+    <button class="work-open" data-action="open" data-id="${id}">
+      <span class="work-print">
+        ${src?`<img data-art="${id}" src="${esc(src)}" alt="" fetchpriority="high">`:
+          `<span class="work-type">${esc(r.title.slice(0,2))}</span>`}
+        ${studioMotion.orbits?.()||''}
+      </span>
+      <span class="edition-copy">
+        <span class="edition-index mono">${next?'Next release':r.type} &nbsp;/&nbsp; ${id}</span>
+        <span class="work-name" data-length="${r.title.length>40?'long':r.title.length>24?'medium':'short'}">${titleWords(r.title)}</span>
+        <span class="edition-credit">${esc(r.artist||'Independent')} <span>/</span> ${r.type}</span>
+        <span class="edition-info">${tag(r)}<span class="mono">${results.filter(c=>c.ok).length}/3 checks</span></span>
+      </span>
+      <span class="edition-date mono"><time datetime="${r.date}">${fmt(r.date)}</time> · ${timeToRelease(r)}</span>
+      <span class="edition-arrow">${icon('arrow',26)}</span>
+    </button>
+    <div class="edition-tools">
+      ${r.type==='Song'&&r.media?radio.trackButton(r):''}
+      ${btn(action,'inspect','arrow','inverse',`data-id="${id}"`)}
+    </div>
+  </article>`;
 }
 function galleryWork(r,index){
+  if(!index)return leadWork(r);
   const src=coverSrc(r),id=esc(r.id);
   const count=checks(r).filter(check=>check.ok).length;
   return `<article class="work">
@@ -455,7 +487,7 @@ function renderDrawer(celebrate=false){
     <div class="drawer-scroll"><div class="wrap">
       <div class="detail-title">
         <div><div class="mono muted">Release desk / ${esc(r.id)}</div>
-        <h2>${esc(r.title)}</h2><p>${esc(r.artist||'Independent')} · ${r.type} · ${fmt(r.date,{day:'numeric',month:'long',year:'numeric'})}</p></div>
+        <h2>${titleWords(r.title)}</h2><p>${esc(r.artist||'Independent')} · ${r.type} · ${fmt(r.date,{day:'numeric',month:'long',year:'numeric'})}</p></div>
         ${tag(r)}${btn('Back','close','arrow','back')}
       </div>
       <div id="detail-body" role="tabpanel" aria-label="${tab}">

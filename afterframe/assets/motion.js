@@ -217,20 +217,73 @@ window.afterframeMotion = (() => {
   function rows(delay = 0) {
     all('#release-rows .release-row').slice(0, 6).forEach((el,i) => rise(el, delay + 48*i));
   }
-  function prints(delay = 0) {
-    all('.work').slice(0,6).forEach((el,i) => {
-      mask(el.querySelector('.work-print'), delay + 55*i, 545);
-      type(el.querySelector('.work-name'), delay + 85 + 55*i);
+  // Project one circular scale onto the cover, then open the same drawing
+  // out around the turntable. The gaps leave the centre of the art clear.
+  function orbits(){
+    const marks=[];
+    for(let i=0;i<120;i++){
+      if(i%30>20)continue;
+      const height=i%10===0?13:i%5===0?8:3;
+      marks.push('<path transform="rotate('+i*3+')" d="M0 -218v'+height+'"/>');
+    }
+    return `<svg class="orbits" aria-hidden="true" viewBox="-320 -250 640 500" fill="none">
+      <g class="scale-marks" stroke="currentColor" stroke-width="1.35">${marks.join('')}</g>
+      <g class="grooves" stroke="currentColor">
+        ${Array.from({length:7},(_,i)=>`<ellipse rx="${292-i*7}" ry="${93+i*13}" transform="rotate(${-19+i*2})"/>`).join('')}
+      </g>
+      <g class="stylus" fill="#ff8066"><circle cx="0" cy="-218" r="5"/><circle cy="218" r="3"/></g>
+    </svg>`;
+  }
+  function words(node, delay){
+    if(!node)return;
+    const parts=node.querySelectorAll('.title-word');
+    if(!parts.length||parts.length>9)return type(node,delay);
+    parts.forEach((word,i)=>{
+      const frames={transform:['translateY(35%) skewY(3deg)','none'],
+        clipPath:['inset(0 0 98% 0)','inset(-6% -3% -8% -3%)'],opacity:[.15,1]};
+      if(!compact.matches)frames.filter=['blur(5px)','blur(0)'];
+      play(word,frames,590,delay+i*63);
     });
   }
-  function listening(trackChange = false) {
+  function prints(delay = 0) {
+    const lead=one('.edition');
+    if(!lead)return;
+    mask(lead,delay,570);
+    play(lead.querySelector('.work-print'),{transform:['scale(1.12)','none']},880,delay);
+    rise(lead.querySelector('.edition-index'),delay+65);
+    words(lead.querySelector('.work-name'),delay+98);
+    rise(lead.querySelector('.edition-credit'),delay+165);
+    rise(lead.querySelector('.edition-info'),delay+200);
+    rise(lead.querySelector('.edition-tools'),delay+240);
+    play(lead.querySelector('.scale-marks'),{transform:['rotate(-48deg)','none'],opacity:[0,1]},850,delay+90);
+  }
+  // Leave the actual buttons in normal flow. Offscreen prints get a single
+  // reveal when they enter the viewport, including after filtering.
+  let observer;
+  function observePrints(){
+    observer?.disconnect();
+    if(!enabled()||!window.IntersectionObserver)return;
+    observer??=new IntersectionObserver(entries=>{
+      for(const {target,isIntersecting} of entries){
+        if(!isIntersecting||!target.isConnected)continue;
+        observer.unobserve(target);
+        if(target.matches(':focus-within'))continue;
+        mask(target.querySelector('.work-print'),0,610);
+        type(target.querySelector('.work-name'),80);
+      }
+    });
+    for(const el of all('.work:not(.edition)'))observer.observe(el);
+  }
+  function listening(trackChange = false, from) {
     if (!enabled()) return;
     if (!trackChange) {
       mask(one('.turntable'), 0, 515);
       rise(one('.station-queue'), 130);
+      carry(from, one('.sleeve img'), 560);
     }
     mask(one('.sleeve'), 20);
-    type(one('.transport h3'), 55);
+    words(one('.transport h3'), 55);
+    play(one('.record .scale-marks'),{transform:['rotate(-70deg)','none'],opacity:[0,1]},900,85);
     play(one('.vinyl'), {transform:['translateX(-42%)','none']}, 790, 105);
   }
   function entrance(first = false) {
@@ -244,9 +297,9 @@ window.afterframeMotion = (() => {
     play(one('.hero-art'), {transform:['scale(1.16)','scale(1)']}, 900, cue + 112);
     type(one('.hero-copy h2'), cue + 195);
     rise(one('.countdown strong'), cue + 240);
-    rise(one('.filters'), cue + 275);
+    rise(one('.filters'), cue + (one('.edition') ? 130 : 275));
     rows(cue + 310);
-    prints(cue + 210);
+    prints(cue + 155);
     mask(one('.guide'), 105);
   }
 
@@ -287,7 +340,7 @@ window.afterframeMotion = (() => {
         clipPath:'inset(' + dy/s + 'px ' + dx/s + 'px round 3px)'
       };
     };
-    document.body.append(image);
+    (target.closest('dialog[open]')||document.body).append(image);
     const flight = play(image, [pose(from.rect), pose(to)], duration, 0, travel);
     const remove = () => image.remove();
     flight.finished.then(remove, remove);
@@ -298,7 +351,7 @@ window.afterframeMotion = (() => {
     if (!enabled()) return;
     if (changed) {
       mask(one('.drawer-scroll > .wrap'), 0, 440);
-      type(one('.detail-title h2'), 35);
+      words(one('.detail-title h2'), 35);
       type(one('.cover-panel h3,.teaser-controls h3'), 80);
       rise(one('.overview-layout section,.summary-pane,.teaser-controls'), 105);
     }
@@ -342,7 +395,7 @@ window.afterframeMotion = (() => {
         play(sleeve, {clipPath:[open,shut]}, 415, 0, travel).finished.then(remove, remove);
       } else play(hero, {clipPath:[shut,open]}, 415, 0, travel);
     }
-    mask(one('.release-table'), layout ? 125 : 0, 475);
+    if (!one('.edition')) mask(one('.release-table'), layout ? 125 : 0, 475);
     type(one('.month-bar h2'), 110);
     if (!before.size) rows(75);
     prints(80);
@@ -371,6 +424,7 @@ window.afterframeMotion = (() => {
   function resetDepth() {
     cancelAnimationFrame(pointerFrame);
     plane?.style.removeProperty('transform');
+    plane?.parentElement?.style.removeProperty('--drift');
     plane = null;
   }
   document.addEventListener('pointermove', event => {
@@ -385,6 +439,7 @@ window.afterframeMotion = (() => {
       const box = area.getBoundingClientRect();
       const x = (event.clientX-box.left)/box.width - .5;
       const y = (event.clientY-box.top)/box.height - .5;
+      if(area.closest('.edition'))area.style.setProperty('--drift','translate(' + x*17 + 'px,' + y*13 + 'px) rotate('+x*9+'deg)');
       plane.style.transform = 'perspective(900px) scale(1.068) rotateX(' + -y*5 +
         'deg) rotateY(' + x*5 + 'deg) translate(' + -x*14 + 'px,' + -y*10 + 'px)';
     });
@@ -398,5 +453,5 @@ window.afterframeMotion = (() => {
     delete root.dataset.opening;
     one('#opening')?.remove();
   }
-  return {entrance, artwork, deskArt, detailArt, detail, back, catalog, theme, listening};
+  return {entrance, artwork, deskArt, detailArt, detail, back, catalog, theme, listening, orbits, observePrints};
 })();
