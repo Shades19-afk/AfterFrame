@@ -12,7 +12,8 @@ function createStudioRadio(){
   const step = glyph('M5 5v14l11-7zM19 5v14');
   let tracks=[], current, sourceKey, objectURL, intent=0, pendingPlay=false;
   let context, analyser, gain, samples, seekTo=0, volume=.8, muted=false;
-  let frame, lastDraw=0, power=0, visual, print;
+  let frame, lastDraw=0, power=0, visual, print, spectrum;
+  const compact = matchMedia('(max-width:820px), (pointer:coarse)');
 
   function mini(){
     return `<div class="radio-mini" role="group" aria-label="Studio Radio">
@@ -37,6 +38,7 @@ function createStudioRadio(){
     <div class="turntable">
       <div class="record" aria-hidden="true"><div class="vinyl"><img alt=""></div>
         ${studioMotion.orbits?.()||''}
+        <canvas class="spectrum"></canvas>
         <div class="sleeve"><img alt=""></div>
       </div>
       <section class="transport" aria-label="Now playing">
@@ -65,14 +67,16 @@ function createStudioRadio(){
   const duration=()=>Number.isFinite(player.duration)?player.duration:current?.media.duration||0;
   const blocked=()=>!!teaser?.run;
   function position(){
+    if(!room.open)return;
     const seconds=player.readyState?player.currentTime:seekTo;
     const length=duration();
     seek.max=length;
     seek.value=seconds;
     seek.setAttribute('aria-valuetext',clock(seconds)+' of '+clock(length));
     seek.style.setProperty('--elapsed',(length?seconds/length*100:0)+'%');
-    $('#radio-time').textContent=clock(seconds);
-    $('#radio-length').textContent=clock(length);
+    const time=$('#radio-time'), total=$('#radio-length');
+    if(time.textContent!==clock(seconds))time.textContent=clock(seconds);
+    if(total.textContent!==clock(length))total.textContent=clock(length);
   }
   function levels(){
     const value=muted?0:volume;
@@ -92,6 +96,9 @@ function createStudioRadio(){
     analyser=context.createAnalyser();
     analyser.fftSize=1024;
     samples=new Uint8Array(analyser.fftSize);
+    analyser.smoothingTimeConstant=.72;
+    analyser.maxDecibels=-15;
+    spectrum=new Uint8Array(analyser.frequencyBinCount);
     gain=context.createGain();
     gain.gain.value=muted?0:volume;
     context.createMediaElementSource(player).connect(analyser).connect(gain).connect(context.destination);
@@ -212,8 +219,95 @@ function createStudioRadio(){
     animate();
   }
 
-  // A single analyser drives the visible scope and artwork. It never enters
-  // the Teaser Studio audio graph or its recording stream.
+  // Project the frequency bins onto the exposed arc of the record. Positions
+  // are in units of 1/1000 of the record container, centred on the spindle.
+  const scope=$('.spectrum',room);
+  const ink=scope.getContext('2d');
+  let phase=0, bass=0, presence=0, air=0;
+  function prepareScope(){
+    const width=compact.matches?600:1100;
+    if(scope.width!==width){
+      scope.width=width;
+      scope.height=Math.round(width*.92/1.14);
+    }
+  }
+  function band(low,high){
+    const bin=analyser.fftSize/context.sampleRate;
+    const start=Math.max(1,Math.round(low*bin)), end=Math.min(spectrum.length,Math.round(high*bin));
+    let sum=0;
+    for(let i=start;i<end;i++)sum+=spectrum[i]**2;
+    return Math.sqrt(sum/Math.max(1,end-start))/255;
+  }
+  function drawScope(dt){
+    analyser.getByteFrequencyData(spectrum);
+    const ease=1-Math.exp(-dt/100);
+    bass+=(band(40,210)-bass)*ease;
+    presence+=(band(210,2300)-presence)*ease;
+    air+=(band(2300,11500)-air)*ease;
+    phase+=dt*(.00032+.00056*bass);
+    ink.resetTransform();
+    ink.clearRect(0,0,scope.width,scope.height);
+    const scale=scope.width/1140;
+    ink.setTransform(scale,0,0,scale,650*scale,scope.height/2);
+    const count=compact.matches?76:144;
+    const rings=compact.matches?7:13;
+    // Individual frequency strokes are logarithmic, with bass at the top.
+    ink.beginPath();
+    for(let i=0;i<=count;i++){
+      const t=i/count, a=(t-.5)*3.5;
+      const index=Math.round(45*270**t*analyser.fftSize/context.sampleRate);
+      const level=(spectrum[index]||0)/255;
+      const x=Math.cos(a),y=Math.sin(a);
+      const length=3+level**2*62;
+      ink.moveTo(338*x,338*y);
+      ink.lineTo((338-length)*x,(338-length)*y);
+    }
+    ink.lineWidth=2;
+    ink.strokeStyle='#ffac93';
+    ink.stroke();
+    // Radial sections of a twisting ribbon. The midrange bends the mesh
+    // while low frequencies expand its radius and high frequencies light it.
+    const twist=phase*1.7;
+    for(let j=0;j<rings;j++){
+      const v=j/(rings-1);
+      ink.beginPath();
+      for(let i=0;i<=count;i++){
+        const a=(i/count-.5)*4.1;
+        const fold=Math.sin(a*3+twist+v*2.7);
+        const r=386+20*bass+(v-.5)*32+fold*(10+presence*34)+
+          Math.sin(5*a-phase+v*4)*8;
+        ink.lineTo(r*Math.cos(a),r*Math.sin(a));
+      }
+      ink.globalAlpha=j===0 ? .88 : .16+v*.25+air*.32;
+      ink.strokeStyle=j===0?'#ff8970':'#ceeceb';
+      ink.lineWidth=j===0?2:1.25;
+      ink.stroke();
+    }
+    ink.globalAlpha=1;
+    for(let i=0;i<3;i++){
+      const a=(phase*(1+i*.21)+2.1*i)%(2*Math.PI)-Math.PI;
+      const radius=361+i*36;
+      ink.beginPath();
+      ink.arc(0,0,radius,a-.44,a);
+      ink.lineWidth=1.6;
+      ink.strokeStyle=i===1?'#fff5df':'#ff876d';
+      ink.stroke();
+      ink.beginPath();
+      ink.arc(radius*Math.cos(a),radius*Math.sin(a),4+bass*3,0,Math.PI*2);
+      ink.fillStyle=ink.strokeStyle;
+      ink.fill();
+    }
+  }
+
+  // Only sample the radio graph while a visible surface needs it.
+  let inView=true, watched;
+  const visibility=window.IntersectionObserver && new IntersectionObserver(entries=>{
+    for(const entry of entries){
+      if(entry.target!==watched||entry.isIntersecting===inView)continue;
+      inView=entry.isIntersecting;
+      animate();
+    }
+  });
   function animate(){
     cancelAnimationFrame(frame);
     if(visual)visual.getContext('2d')?.clearRect(0,0,visual.width,visual.height);
@@ -225,13 +319,25 @@ function createStudioRadio(){
       print=$$('.listen-work').find(b=>b.dataset.track===current?.id)?.closest('.work');
       if(!print&&$('.hero-art')?.dataset.art===current?.id)print=$('.hero-visual');
     }
-    if(!visual||motion.matches||document.hidden||!analyser||player.paused||muted||!volume)return;
+    const surface=room.open?$('.turntable'):visual;
+    if(watched!==surface){
+      visibility?.disconnect();
+      watched=surface;
+      inView=true;
+      if(surface)visibility?.observe(surface);
+    }
+    const active=!!(visual && inView && !motion.matches && !document.hidden && analyser &&
+      !player.paused && !player.ended && !muted && volume && !blocked());
+    room.classList.toggle('reactive',active&&room.open);
+    if(!active)return;
     const c=visual.getContext('2d');
     if(!c)return;
+    if(room.open && ink)prepareScope();
     const w=visual.width,h=visual.height;
     function trace(now){
       frame=requestAnimationFrame(trace);
-      if(now-lastDraw<32)return;
+      const dt=now-lastDraw;
+      if(dt<(compact.matches?40:32))return;
       lastDraw=now;
       analyser.getByteTimeDomainData(samples);
       let energy=0;
@@ -247,10 +353,12 @@ function createStudioRadio(){
       }
       c.stroke();
       power=power*.8+.2*Math.min(1,Math.sqrt(energy*stride/samples.length)*6);
+      if(room.open && ink)drawScope(Math.min(66,dt));
       print?.style.setProperty('--pulse',power.toFixed(3));
     }
     frame=requestAnimationFrame(trace);
   }
+  compact.addEventListener('change',animate);
   document.addEventListener('click',event=>{
     const button=event.target.closest('[data-radio]');
     if(!button||button.disabled)return;

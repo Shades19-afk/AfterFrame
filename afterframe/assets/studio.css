@@ -103,7 +103,7 @@
   .work:last-child:nth-child(even) {grid-column:1/-1;margin-top:0}
   .work:last-child:nth-child(even) .work-print {aspect-ratio:2.25}
 }
-.work-print img,.sleeve img {width:100%;height:100%;display:block;object-fit:cover;transition:transform .58s var(--ease)}
+.work-print img,.sleeve img {width:100%;height:100%;display:block;object-fit:cover}
 .work-type {position:absolute;inset:0;display:grid;place-items:center;font:760 clamp(100px,19vw,340px)/1 'Big Shoulders',var(--display);letter-spacing:-.06em;color:#ff806c;text-transform:uppercase}
 .work-meta,.work-by,.work-name {display:flex;justify-content:space-between;align-items:center;gap:12px}
 .work-meta {margin:18px 0 6px;color:var(--soft);flex-wrap:wrap}
@@ -224,7 +224,7 @@ html:has(#listening[open]) {overflow:hidden}
 .tracks [aria-current=true] b,.tracks button:hover,.station-head button:hover,.transport-row button:not(.radio-toggle):hover {color:#ffad99}
 @media(prefers-reduced-motion:no-preference){
   .vinyl img {animation:spin-record 8s linear infinite paused}
-  .broadcast .vinyl img {animation-play-state:running}
+  .reactive .vinyl img {animation-play-state:running}
   .transport-row .radio-toggle {transition:background .3s,scale .35s var(--ease)}
   .transport-row .radio-toggle:hover {scale:1.045;background:#ffad99}
 }
@@ -312,7 +312,7 @@ html:has(#listening[open]) {overflow:hidden}
 }
 .orbits {
   display:block;position:absolute;height:100%;width:100%;inset:0;pointer-events:none;
-  color:#d7edf0;transition:transform .68s var(--ease);transform:var(--drift,none)
+  color:#d7edf0;transform:var(--drift,none)
 }
 .scale-marks {opacity:.8}
 .grooves {opacity:.24;stroke-width:.65}
@@ -321,11 +321,24 @@ html:has(#listening[open]) {overflow:hidden}
 .record .orbits {width:109%;height:126%;inset:-13% -20% auto auto;z-index:-1}
 .record .scale-marks {opacity:.48}
 .record .grooves {opacity:.21}
+.spectrum {
+  position:absolute;top:50%;left:0;translate:0 -50%;width:114%;height:auto;
+  pointer-events:none;opacity:0;
+}
+.reactive .spectrum {opacity:1}
+.reactive .record .orbits {opacity:0}
+@media(prefers-reduced-motion:no-preference) {
+  .spectrum,.record .orbits {transition:opacity .35s var(--ease)}
+}
+.turntable .record {width:94%;justify-self:start}
+@media(max-width:820px) {
+  .turntable .record {width:min(86%,41vh);justify-self:center;right:5%}
+}
 .turntable {overflow:clip;overflow-clip-margin:18px}
 @media(prefers-reduced-motion:no-preference){
   .work-open:hover .stylus,.record:hover .stylus {transform:rotate(118deg)}
   .grooves {transform:scale(calc(1 + .045 * var(--pulse,0)))}
-  .broadcast .record .stylus,.edition:has(.broadcast) .stylus {animation:spin-record 24s linear infinite}
+  .edition:has(.broadcast) .stylus {transform:rotate(calc(65deg + 110deg * var(--pulse,0)));transition:none}
 }
 @media(min-width:691px) and (max-width:960px){
   .edition .work-open {min-height:calc(360px - var(--controls))}
