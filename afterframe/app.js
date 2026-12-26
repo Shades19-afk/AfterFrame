@@ -2,6 +2,12 @@
 // AFTERFRAME — local-first release desk. No accounts, APIs or publishing claims.
 const $=(q,root=document)=>root.querySelector(q), $$=(q,root=document)=>Array.from(root.querySelectorAll(q));
 const app=$('#app'), overlay=$('#overlay'), toastNode=$('#toast');
+// Keep release actions available if the optional motion asset fails to load.
+const studioMotion=window.afterframeMotion||{
+  entrance(){}, artwork(){}, deskArt(){}, detailArt(){}, detail(){}, back(){},
+  catalog(change){change()}, theme(button,change){change()}
+};
+if(!window.afterframeMotion)delete document.documentElement.dataset.opening;
 const icon=(name,size=18)=>{const paths={mark:'<path d="M3 16 10 3h4L7 16H3Zm11 5 7-13h-4l-7 13h4Z" fill="currentColor" stroke="none"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',check:'<path d="m5 12 4 4L19 6"/>',checkcircle:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',alert:'<path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v4m0 3h.01"/>',plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',arrow:'<path d="M5 12h14m-6-6 6 6-6 6"/>',chevron:'<path d="m9 6 6 6-6 6"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',film:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16m10-16v16M3 9h4m-4 6h4m10-6h4m-4 6h4"/>',music:'<path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="18" cy="16" rx="3" ry="2"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01"/>',upload:'<path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 4v5m4-5v5"/>',edit:'<path d="m4 16-1 5 5-1L20 8l-4-4L4 16Zm9-9 4 4"/>',play:'<path d="m8 5 12 7-12 7V5Z" fill="currentColor" stroke="none"/>',pause:'<path d="M9 5v14m6-14v14"/>',download:'<path d="M12 4v12m-5-5 5 5 5-5M4 17v3h16v-3"/>',spark:'<path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2Z"/>',image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 3-3 6 6"/>',folder:'<path d="M3 6h7l2 2h9v12H3V6Z"/>',archive:'<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8m-10 4h6"/>',refresh:'<path d="M20 11a8 8 0 1 0-2 6m2-12v6h-6"/>'};return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${paths[name]||paths.arrow}</svg>`};
 const esc=(s='')=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const day=(offset=0,base)=>{const d=base?new Date(base+'T12:00:00'):new Date();d.setDate(d.getDate()+offset);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
@@ -306,7 +312,7 @@ function render(){
     ${wordmark('desk')}${deskNav(upcoming)}
   </div></header>
   <main class="wrap content">${view==='desk'?`
-    <div class="intro"><div><div class="mono muted">Nacre Studio<span> / Release operations</span></div><h1>Release desk.</h1></div>
+    <div class="intro"><div><div class="mono muted">Nacre Studio<span> / Release operations</span></div><h1>Release desk<span>.</span></h1></div>
       <div class="actions">${btn('New release','new','plus','primary')}</div>
     </div>
     ${upcoming.length?spotlight(upcoming[0]):''}
@@ -356,21 +362,6 @@ function emptyCatalog(){return `<div class="empty"><h3>${!data.length?'No releas
 }
 function guideHTML(){return `<div class="intro"><div><div class="mono muted">Studio handbook</div><h1>Track. Validate. Launch.</h1><p>Three steps. No account, no upload to a server.</p></div><div class="actions">${btn('New release','new','plus','primary')}</div></div><div class="guide"><div class="panel"><h3>01 / Track your slate</h3><p>Upcoming shows unreleased projects dated today or later. Past includes released and overdue items. Filter by status, type or title, and edit your releases whenever needed.</p></div><div class="panel"><h3>02 / Run preflight</h3><p>AFTERFRAME reads the dimensions and duration of local media. Our intentionally simple studio rules require square artwork at least 1,000 px for songs, landscape artwork at least 1,000 × 560 px (ratio ≥ 1.6) for films, audio of at least 15 seconds or readable video at least 640 px wide, and producer-entered credits. Ready means these three checks passed, not platform approval or rights clearance.</p></div><div class="panel"><h3>03 / Cut a teaser</h3><p>For a ready song, choose any 15-second excerpt. The app combines cover art, live waveform, title and date into a vertical video. Preview before export. Recording happens in real time in a supported desktop browser; the file format is chosen by browser capabilities.</p></div><div class="panel"><h3>Storage & demo</h3><p>Release metadata is saved in localStorage and uploaded files in IndexedDB when available. Browser storage can be cleared or run out of space. Keep your original assets. Sample artwork and audio are included locally; demo records are fictional.</p><p>For the guided demo: open Residual Frequencies, use the supplied square artwork to fix its preflight blocker, then cut a teaser.</p><button class="btn danger" style="margin-top:13px" data-action="reset">Reset sample releases</button></div></div>`}
 const reduceMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-function artOrigin(id){
-  const origin=document.activeElement?.querySelector?.('[data-art]')||
-    $('#overlay .approved-art, #overlay .expected img, #overlay .overview-art')||
-    $$('.hero-art[data-art],.release-row [data-art]').find(el=>el.dataset.art===id);
-  const rect=origin?.getBoundingClientRect();
-  return rect&&rect.bottom>0&&rect.top<innerHeight&&rect.width?{rect,src:origin.currentSrc}:null;
-}
-function carryArt(element,from){
-  if(!element||!from||reduceMotion()||!element.animate)return;
-  const to=element.getBoundingClientRect();
-  if(!to.width||!to.height||to.top>=innerHeight)return;
-  // Keep the artwork transition inside its own frame and out of the text/controls.
-  element.animate([{opacity:.65,clipPath:'inset(2% 3%)'},{opacity:1,clipPath:'inset(0)'}],
-    {duration:210,easing:'cubic-bezier(.2,.78,.22,1)'});
-}
 function openRelease(id,which='overview',celebrate=false){
   if(!byId(id))return;
   selected=id;tab=which;
@@ -383,7 +374,7 @@ function openRelease(id,which='overview',celebrate=false){
 function renderDrawer(celebrate=false){
   // A live message occupies its own row above the actions instead of covering them.
   document.body.append(toastNode);
-  const from=artOrigin(selected);
+  const from=studioMotion.artwork($('.drawer')?studioMotion.detailArt(celebrate):studioMotion.deskArt(selected,lastFocus));
   stopTeaser();
   if(!storageError&&toastNode.dataset.transient==='true')toastNode.replaceChildren();
   const restore=document.activeElement?.dataset.upload;
@@ -421,7 +412,6 @@ function renderDrawer(celebrate=false){
   </aside>`;
   $('.drawer-bottom').before(toastNode);
   const activeTab=$('[role=tab][aria-selected=true]');
-  if(previousTab!==tab||celebrate)carryArt($('.overview-art,.detected img,.approved-art,.teaser-canvas'),from);
   if(previousTab===tab&&!celebrate)$('.drawer-scroll').scrollTop=scroll;
   if(celebrate&&matchMedia('(max-width:690px)').matches){
     $('.summary-pane')?.scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'});
@@ -429,6 +419,7 @@ function renderDrawer(celebrate=false){
   const target=celebrate&&r.type==='Song'?$('.launch'):restore?$('#overlay [data-upload="'+restore+'"]'):null;
   (target||activeTab).focus({preventScroll:!!target||celebrate});
   if(celebrate&&target&&innerWidth>690)target.scrollIntoView({block:'nearest'});
+  studioMotion.detail(from,previousTab!==tab,celebrate);
   syncPending(r);
   if(tab==='teaser')initTeaser(r)
 }
@@ -498,6 +489,9 @@ function preflightHTML(r){
 }
 function teaserHTML(r){if(!checks(r).every(x=>x.ok))return `<div class="panel empty">${icon('alert',28)}<h3 style="margin:10px 0">Finish preflight first</h3><p>Teaser Studio is available when the cover, audio master and credits pass inspection.</p>${btn('Open preflight','tab','arrow','primary','data-value="preflight"')}</div>`;return `<div class="teaser-studio">
     <div class="monitor">
+      <svg class="echo" viewBox="0 0 600 360" preserveAspectRatio="none" aria-hidden="true">
+        ${Array.from({length:22},(_,i)=>`<path d="M0 ${174+i*.6} Q65 ${-170+23*i} 150 180 T300 180 T450 180 Q535 ${530-i*23} 600 ${186-i*.6}"/>`).join('')}
+      </svg>
       <div class="mono">Preview / 9:16 / 720 × 1280</div>
       <div class="teaser-canvas">
         <canvas id="teaser-canvas" width="720" height="1280" aria-label="Vertical teaser preview of ${esc(r.title)} by ${esc(r.artist||'Independent')}, ${fmt(r.date)}"></canvas>
@@ -537,6 +531,8 @@ function teaserHTML(r){if(!checks(r).every(x=>x.ok))return `<div class="panel em
   </div>`}
 
 function closeOverlay(){
+  const id=selected;
+  const from=studioMotion.artwork(studioMotion.detailArt());
   document.body.append(toastNode);
   toastNode.replaceChildren();
   stopTeaser();
@@ -548,6 +544,7 @@ function closeOverlay(){
     target=id?$$('.release-row,.calendar-entry').find(row=>row.dataset.id===id&&row.offsetWidth):null;
   }
   (target||$('.seg .active')||$('.brand'))?.focus();
+  if(id)studioMotion.back(from,id,target);
   lastFocus=null}
 function showForm(r=null){document.body.append(toastNode);toastNode.replaceChildren();stopTeaser();if(!r)lastFocus=document.activeElement;app.inert=true;overlay.innerHTML=`<div class="overlay-bg" data-action="cancel-form"></div><section class="modal" role="dialog" aria-modal="true" aria-label="${r?'Edit release':'New release'}"><button class="icon-btn close" data-action="cancel-form" aria-label="Close form">${icon('close')}</button><div class="mono muted" style="margin-bottom:7px">Release desk / ${r?'Edit':'Create'}</div><h2>${r?'Edit release':'New release'}</h2><form id="release-form"><div class="form-grid"><label class="full">Title<input name="title" required maxlength="80" value="${esc(r?.title||'')}" placeholder="e.g. A new transmission"></label><label>Release type<select name="type" ${r?.released?'disabled':''}><option ${r?.type==='Song'?'selected':''}>Song</option><option ${r?.type==='Film'?'selected':''}>Film</option></select></label><label>Release date<input name="date" type="date" min="0001-01-01" max="9999-12-31" required value="${esc(r?.date||day(1))}"></label><label class="full">Artist / studio<input name="artist" maxlength="80" value="${esc(r?.artist||'')}" placeholder="Independent artist"></label><label class="full">Production credits<textarea name="credits" maxlength="1000" placeholder="Music, direction, editing…">${esc(r?.credits||'')}</textarea></label><label class="full">Release notes<textarea name="notes" maxlength="1000" placeholder="A little context for your team…">${esc(r?.notes||'')}</textarea></label></div><p class="small" style="margin-top:10px">Title and date are required. Add credits and both assets to pass preflight.</p><div class="form-actions">${btn('Cancel','cancel-form','','','type="button"')}<button class="btn primary" type="submit">${r?'Save changes':'Create release'} ${icon('arrow',15)}</button></div></form></section>`;document.body.style.overflow='hidden';$('#release-form').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.currentTarget);const title=String(f.get('title')).trim();if(!title||!validDate(f.get('date'))){
   const field=e.currentTarget.elements.namedItem(!title?'title':'date');
@@ -1099,11 +1096,13 @@ async function playTeaser(record){
     source.start(start,t.offset,15);
     run.timer=setTimeout(()=>endRun(t,run,'Playback interrupted. Please retry.'),18000);
     setTeaserMessage(record?'Recording… keep this tab visible.':'Playing your 15-second excerpt.');
+    const echo=!record&&!t.reduceMotion&&$('.echo');
     const needle=$('.needle');
     function tick(){
       if(t.run!==run||!t.running)return;
       const elapsed=Math.max(0,t.ctx.currentTime-start);
       drawTeaser(t,elapsed);
+      if(echo)echo.style.transform='scaleY('+(.16+t.level*1.2)+')';
       $('#clock').textContent=timecode(Math.min(elapsed,15));
       needle.style.left=Math.min(100,elapsed/15*100)+'%';
       $('#elapsed').textContent=preciseSec(Math.min(15,elapsed))+' / 0:15.0';
@@ -1152,14 +1151,15 @@ async function hydrate(){
 }
 // Interaction layer — event delegation keeps render cycles deterministic.
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const action=b.dataset.action;const r=byId(selected);if(b.tagName==='BUTTON'&&b.closest('form')&&b.type==='submit'&&action!=='cancel-form')return;switch(action){
-    case'layout':case'month':case'today':case'pick-day':case'all-days':calendarAction(action,b);break;
-    case'theme':toggleTheme();break;case'desk':case'guide':{
+    case'layout':case'month':case'today':case'pick-day':case'all-days':studioMotion.catalog(()=>calendarAction(action,b),action==='layout');break;
+    case'theme':studioMotion.theme(b,toggleTheme);break;case'desk':case'guide':{
       view=action;
       render();
       window.scrollTo(0,0);
       const heading=$('main h1');
       heading.tabIndex=-1;
       heading.focus({preventScroll:true});
+      studioMotion.entrance();
       break;
     }
     case'focus-search':view='desk';render();$('#query').focus();$('#release-section').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});break;case'new':selected=null;showForm();break;case'period':period=b.dataset.value;
@@ -1167,7 +1167,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
     item.classList.toggle('active',item===b);
     item.setAttribute('aria-pressed',String(item===b))
   }
-  renderRows();break;case'clear':calendarDay='';query='';statusFilter='All statuses';typeFilter='All types';period='all';render();$('#query').focus();break;case'jump':openRelease(b.dataset.id,b.dataset.value);break;case'inspect':openRelease(b.dataset.id,'preflight');break;case'open':openRelease(b.dataset.id);break;case'close':closeOverlay();break;case'tab':if(b.dataset.value===tab)break;tab=b.dataset.value;renderDrawer();break;case'edit':if(r)showForm(r);break;case'cancel-form':e.preventDefault();if(r){renderDrawer()}else closeOverlay();break;case'delete':if(r&&confirm(`Delete “${r.title}” and its stored files from this device? This cannot be undone.`)){data=data.filter(x=>x.id!==r.id);if(persist())for(const k of ['cover','media'])if(r[k]?.key)delFile(r[k].key);render();closeOverlay();notify('Release deleted.')}break;case'release':if(r&&state(r)==='Ready'){stopTeaser();r.released=true;persist();render();renderDrawer();notify('Marked as released. No external publication was performed.')}break;case'unrelease':if(r){stopTeaser();r.released=false;persist();render();renderDrawer();notify('Release returned to active tracking.')}break;case'remove-asset':if(r){const k=b.dataset.value;pending.get(r)?.delete(k);const old=r[k];r[k]=null;r.released=false;if(persist()&&old?.key)delFile(old.key);render();renderDrawer();notify('Asset removed.')}break;case'sample-cover':if(r)await uploadFile(r,'cover',null,true);break;case'preview':await playTeaser(false);break;case'record':await playTeaser(true);break;case'stop':if(teaser)finishPlayback(teaser);break;case'download':downloadTeaser();break;case'reset':resetSamples();break;}});
+  studioMotion.catalog(renderRows,false);break;case'clear':calendarDay='';query='';statusFilter='All statuses';typeFilter='All types';period='all';render();$('#query').focus();break;case'jump':openRelease(b.dataset.id,b.dataset.value);break;case'inspect':openRelease(b.dataset.id,'preflight');break;case'open':openRelease(b.dataset.id);break;case'close':closeOverlay();break;case'tab':if(b.dataset.value===tab)break;tab=b.dataset.value;renderDrawer();break;case'edit':if(r)showForm(r);break;case'cancel-form':e.preventDefault();if(r){renderDrawer()}else closeOverlay();break;case'delete':if(r&&confirm(`Delete “${r.title}” and its stored files from this device? This cannot be undone.`)){data=data.filter(x=>x.id!==r.id);if(persist())for(const k of ['cover','media'])if(r[k]?.key)delFile(r[k].key);render();closeOverlay();notify('Release deleted.')}break;case'release':if(r&&state(r)==='Ready'){stopTeaser();r.released=true;persist();render();renderDrawer();notify('Marked as released. No external publication was performed.')}break;case'unrelease':if(r){stopTeaser();r.released=false;persist();render();renderDrawer();notify('Release returned to active tracking.')}break;case'remove-asset':if(r){const k=b.dataset.value;pending.get(r)?.delete(k);const old=r[k];r[k]=null;r.released=false;if(persist()&&old?.key)delFile(old.key);render();renderDrawer();notify('Asset removed.')}break;case'sample-cover':if(r)await uploadFile(r,'cover',null,true);break;case'preview':await playTeaser(false);break;case'record':await playTeaser(true);break;case'stop':if(teaser)finishPlayback(teaser);break;case'download':downloadTeaser();break;case'reset':resetSamples();break;}});
 document.addEventListener('input',e=>{if(e.target.id==='query'){query=e.target.value;renderRows()}if(e.target.id==='excerpt')updateExcerpt(teaser)});
 document.addEventListener('change',e=>{if(e.target.id==='status-filter'){statusFilter=e.target.value;renderRows()}if(e.target.id==='type-filter'){typeFilter=e.target.value;renderRows()}if(e.target.dataset.upload){const r=byId(selected);if(r){uploadFile(r,e.target.dataset.upload,e.target.files[0]);e.target.value=''}}});
 document.addEventListener('keydown',e=>{if(e.target.matches('[role=tab]')&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){

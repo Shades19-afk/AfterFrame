@@ -6,7 +6,8 @@
 
 ## Workflow
 
-- **Release Desk** tracks upcoming, overdue and released projects. Switch between list and calendar with the same search and filters. The desk follows your system theme until you choose one.
+- **Release Desk** tracks upcoming, overdue and released projects. Switch between list and calendar with the same search and filters. The desk opens in light mode and remembers your theme choice.
+- The title sequence plays once per tab session. Click, tap or press **Escape** to skip it. Your system's reduced motion setting disables the introduction and animated transitions.
 - **Preflight** checks artwork dimensions, playable media duration and credits. To try it, open *Residual Frequencies* and choose **Use sample cover**.
 - **Teaser Studio** uses the cover and a waveform from the song. Drag the selection or use the arrow keys, preview the cut and export a 720 × 1280 video with audio.
 

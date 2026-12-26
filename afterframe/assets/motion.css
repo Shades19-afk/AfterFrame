@@ -1,0 +1,103 @@
+/* Title sequence */
+html[data-opening] {background:#0b0e0e}
+#opening {
+  position:fixed; inset:0; z-index:40; overflow:hidden;
+  color:#f3f0e7; background:#0b0e0e; cursor:pointer;
+}
+#opening canvas {display:block;width:100%;height:100%}
+#opening button {
+  position:absolute; bottom:max(3vh,env(safe-area-inset-bottom)); right:var(--gutter);
+  min-height:44px; min-width:66px; color:inherit; font:500 12px var(--mono);
+  letter-spacing:.1em; text-transform:uppercase;
+}
+#opening button span {margin-left:6px;color:#ff806c;font-size:17px}
+#opening button:hover {color:#ff806c}
+#opening button:focus-visible {outline-color:#ff806c}
+.art-transfer {
+  position:fixed; left:0; top:0; transform-origin:0 0; z-index:15;
+  pointer-events:none; max-width:none; object-fit:cover;
+}
+::view-transition-old(root),::view-transition-new(root) {
+  animation:none; mix-blend-mode:normal;
+}
+::view-transition {pointer-events:none}
+
+/* A printed release sleeve, with the frame corners above the artwork plane. */
+.intro h1 span {color:#db4938}
+[data-theme=dark] .intro h1 span {color:#ff806c}
+.hero {border-radius:2px}
+.hero-visual::after {
+  content:""; position:absolute; inset:15px; pointer-events:none;
+  border:1px solid #fffdf5b8; --tick:12px;
+  clip-path:polygon(0 0, var(--tick) 0,var(--tick) var(--tick),
+    calc(100% - var(--tick)) var(--tick),calc(100% - var(--tick)) 0,
+    100% 0,100% var(--tick),calc(100% - var(--tick)) var(--tick),
+    calc(100% - var(--tick)) calc(100% - var(--tick)),100% calc(100% - var(--tick)),
+    100% 100%,calc(100% - var(--tick)) 100%,calc(100% - var(--tick)) calc(100% - var(--tick)),
+    var(--tick) calc(100% - var(--tick)),var(--tick) 100%,0 100%,
+    0 calc(100% - var(--tick)),var(--tick) calc(100% - var(--tick)),var(--tick) var(--tick),0 var(--tick));
+}
+.hero-copy .kicker::before {content:"";width:20px;height:2px;background:#ff705a}
+.countdown strong {
+  font:570 clamp(72px,7.9vw,126px)/1 'Big Shoulders',var(--display);
+  letter-spacing:-.04em; margin:9px 0 13px;
+}
+.hero .countdown span:last-child {color:#c8cbc7}
+.top-actions button[data-action=desk],.top-actions button[data-action=jump],.tabs button,.studio .tabs button[aria-selected] {
+  position:relative; background:none;
+}
+.top-actions [aria-current],.tabs [aria-selected=true] {font-weight:800}
+.top-actions :is([data-action=desk],[data-action=jump])::before,.tabs button::before {
+  content:""; position:absolute; left:14px; right:14px; bottom:2px; height:2px;
+  background:currentColor; transform-origin:right; transform:scaleX(0);
+}
+.top-actions :is([aria-current],button:hover)::before,.tabs :is([aria-selected=true],button:hover)::before {
+  transform:scaleX(1); transform-origin:left;
+}
+.top-actions [aria-current]::before,.tabs [aria-selected=true]::before {background:#f06652}
+@media(min-width:1001px) {
+  .intro h1 {font-size:clamp(55px,5.1vw,82px);margin-top:5px}
+  .hero {grid-template-columns:40% minmax(0,1fr) 15%;margin:26px 0 13px}
+  .hero-visual {min-height:clamp(260px,20vw,332px)}
+  .hero-copy {padding-inline:clamp(24px,2.5vw,42px)}
+  .hero-copy h2 {white-space:normal;overflow-wrap:anywhere;font-size:clamp(33px,3.15vw,54px);line-height:1.06;margin:13px 0 15px}
+  .hero .inverse {margin-top:23px}
+  .countdown {height:auto;align-self:center; padding-left:clamp(20px,2.2vw,36px)}
+  .actions .primary {min-height:46px;padding:0 22px;margin-bottom:4px}
+}
+@media(max-width:1000px) {
+  .hero-visual::after {inset:10px;--tick:8px}
+  .countdown strong {font-size:64px}
+}
+@media(max-width:690px) {
+  .hero-visual {height:clamp(134px,40vw,205px)}
+  .hero-copy .kicker::before {width:12px}
+  .countdown strong {font-size:55px}
+  .top-actions button::before,.tabs button::before {bottom:0}
+}
+
+/* The live signal is confined to the preview monitor, outside the encoder. */
+.monitor {position:relative;isolation:isolate;overflow:hidden}
+.echo {display:none;position:absolute;width:100%;height:64%;z-index:-1;pointer-events:none;
+  fill:none;stroke:#86b9b9;stroke-width:.65;opacity:.5}
+.echo path:nth-child(11) {stroke:#ff846c;stroke-width:1.4}
+@media(prefers-reduced-motion:no-preference) {
+  .playing:not(.recording) .echo {display:block;will-change:transform}
+  .btn,.icon-btn {transition:background .2s,color .2s,border-color .2s,scale .25s var(--ease)}
+  .btn:active:not(:disabled),.icon-btn:active {scale:.975}
+  .btn svg,.theme-btn svg,.brand img,.top-actions button::before,.tabs button::before {
+    transition:transform .38s var(--ease),translate .38s var(--ease)
+  }
+  .actions .primary:hover svg {transform:rotate(90deg)}
+  .hero .inverse:hover svg,.launch:hover:enabled svg {translate:2px -2px}
+  .back:hover svg {translate:-3px 0}
+  .theme-btn:hover svg {transform:rotate(-22deg)}
+  .brand:hover img {transform:translateY(-2px) rotate(-6deg)}
+  .release-name b,.calendar-entry img {transition:translate .36s var(--ease),transform .36s var(--ease)}
+  .release-row:hover b {translate:4px 0}
+  .calendar-entry:hover img {transform:scale(1.04)}
+}
+@media(prefers-reduced-motion:reduce) {
+  #opening,.art-transfer,.hero[inert] {display:none}
+  .hero:has(.inverse:hover) img {transform:none}
+}
