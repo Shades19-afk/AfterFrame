@@ -1,28 +1,37 @@
-# AFTERFRAME — Studio Edition
+# AFTERFRAME v2.0 — Chromatic Creative Studio
 
-[Open the live app](https://after-frame-six.vercel.app/) · Plan song and film releases, check local media and cut a 15-second vertical song teaser in the browser.
+[Open AFTERFRAME](https://after-frame-six.vercel.app/) to plan a song or film, review the artwork and master, and cut a 15-second vertical song teaser. Releases and uploaded media stay in your browser.
 
-![Release Desk in Gallery view](afterframe/screenshots/gallery.png)
+![Release Desk showing the lead cover in Porcelain](afterframe/screenshots/gallery.png)
 
-## Workflow
+## Take a first pass
 
-- **Release Desk** tracks upcoming, overdue and released projects. Gallery, List and Calendar share the same search and filters. The desk opens in light mode and remembers your theme choice.
-- **Gallery** is the default view. The first matching release fills the lead poster. Select its artwork for release details, use the check button to open Preflight or press Play to listen while browsing.
-- **Studio Radio** plays the sample tracks and your uploaded song masters. Select the waveform in the header to expand the player, choose a track, seek or adjust the volume. Minimize it or press **Escape** to keep listening as you work. Teaser previews, recording and exported video playback pause the radio. Resume it when you're ready.
-- The title sequence plays once per tab session. Click, tap or press **Escape** to skip it. Your system's reduced motion setting disables the introduction and animated transitions.
-- **Preflight** checks artwork dimensions, playable media duration and credits. To try it, open *Residual Frequencies* and choose **Use sample cover**.
-- **Teaser Studio** uses the cover and a waveform from the song. Drag the selection or use the arrow keys, preview the cut and export a 720 × 1280 video with audio.
+1. Open *Residual Frequencies* in Gallery and choose **Preflight**. Try **Use sample cover** to see how the artwork check changes readiness.
+2. Open **Teaser Studio**. Drag the selection or use the arrow keys to move by 0.1 seconds. Hold Shift for 1-second steps. Preview the excerpt, then export, play or download the 720 × 1280 video with audio.
+3. Return to the desk. **New release** creates your own entry. Gallery, List and Calendar share search, filters and release periods. Marking a release as released only updates your local catalog.
 
-Sample dates are set on first use. **How it works → Reset sample releases** restores the samples after confirmation, keeping your own releases and uploads.
+## Atmospheres
+
+Select the round swatch in the header. Choose Porcelain, Obsidian, Aurora, Opal, Black Cherry or Holographic. Use the arrow keys to move between swatches, Enter to select or Escape to dismiss. The first visit opens in Porcelain. Returning visitors keep their choice, including an equivalent atmosphere for a previous light or dark preference. The palette leaves cover files and teaser rendering unchanged.
+
+## Studio Radio
+
+![Studio Radio in Aurora with a live waveform and record spectrum](afterframe/screenshots/studio-radio.png)
+
+Press the small vinyl to play or pause. Select **Studio Radio** or **Radio** to expand the player and change tracks, seek or adjust volume. Minimize or press Escape to keep listening across workspaces. Radio plays bundled samples and your uploaded song masters. Teaser playback, recording and exported video playback pause the radio. Resume it manually when ready.
+
+The header equalizer and the listening room draw from a single Web Audio analyser. Aurora, Opal and Holographic also respond to the audio with subtle changes in light. The title sequence runs once per tab session. Click, tap or press Escape to skip it. The system reduced-motion setting disables the sequence and animated effects.
+
+Sample dates start on first use. **How it works → Reset sample releases** restores the samples after confirmation while keeping your own releases and uploads.
 
 <details>
-<summary>List, Calendar, Preflight, Teaser Studio and mobile screenshots</summary>
+<summary>List, Calendar, Preflight, Teaser Studio and mobile views</summary>
 
-![Release Desk in List view](afterframe/screenshots/release-desk.png)
-![Monthly calendar in dark mode](afterframe/screenshots/calendar-dark.png)
+![List in Opal](afterframe/screenshots/release-desk.png)
+![Monthly calendar in Obsidian](afterframe/screenshots/calendar-dark.png)
 ![Preflight artwork comparison](afterframe/screenshots/preflight.png)
 ![Teaser Studio preview and waveform](afterframe/screenshots/teaser-studio.png)
-<img src="afterframe/screenshots/mobile-release-desk.png" alt="Mobile Release Desk" width="330"> <img src="afterframe/screenshots/mobile-calendar.png" alt="Mobile calendar and agenda" width="330">
+<img src="afterframe/screenshots/mobile-release-desk.png" alt="Mobile Gallery in Holographic" width="330"> <img src="afterframe/screenshots/mobile-calendar.png" alt="Mobile calendar and agenda in Black Cherry" width="330">
 
 </details>
 

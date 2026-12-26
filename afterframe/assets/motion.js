@@ -353,6 +353,7 @@ window.afterframeMotion = (() => {
         if(!isIntersecting||!target.isConnected)continue;
         observer.unobserve(target);
         if(target.matches(':focus-within'))continue;
+        if (target.getBoundingClientRect().top < innerHeight-160) continue;
         const print = target.querySelector('.work-print');
         play(print, {clipPath:['inset(0 0 65% 0)','inset(0 0 0% 0)']}, 670);
         type(target.querySelector('.work-name'), 105);
@@ -361,21 +362,52 @@ window.afterframeMotion = (() => {
     // Preserve the strip already peeking above the fold. Live filtering
     // never hides artwork that's in the reader's field of view.
     for (const el of all('.work:not(.edition)')) {
-      if (el.getBoundingClientRect().top >= innerHeight-64) observer.observe(el);
+      observer.observe(el);
     }
   }
-  function listening(trackChange = false, from) {
+  // The spindle moves between the control rail and the player. Keep the
+  // native dialog in charge of focus, Escape, and returning to the desk.
+  function spindle(from, target) {
+    if (!from || !target || !enabled()) return;
+    const to = target.getBoundingClientRect();
+    if (!visible(from) || !visible(to)) return;
+    const disc = document.createElement('i');
+    disc.className = 'micro-vinyl spindle';
+    disc.setAttribute('aria-hidden','true');
+    (target.closest('dialog') || document.body).append(disc);
+    const pose = r => 'translate('+(r.left+r.width/2)+'px,'+(r.top+r.height/2)+'px) scale('+r.width/240+')';
+    const flight = play(disc, {transform:[pose(from),pose(to)],opacity:[1,1,0],offset:[0,.74,1]}, 580, 0, travel);
+    const remove = () => disc.remove();
+    flight.finished.then(remove,remove);
+  }
+  function listening(trackChange = false, from, disc) {
     if (!enabled()) return;
     resetDepth();
     if (!trackChange) {
-      mask(one('.turntable'), 0, 515);
-      rise(one('.station-queue'), 130);
-      carry(from, one('.sleeve img'), 560);
+      spindle(disc, one('.vinyl'));
+      play(one('.room-fill'), {clipPath:['circle(0% at var(--origin))','circle(146% at var(--origin))']}, 570, 0, travel);
+      rise(one('.station-head'), 125);
+      rise(one('.station-queue'), 285);
+      play(one('.transport'), {opacity:[0,1]}, 260, 180);
+      play(one('.record'), {opacity:[0,1]}, 260, 155);
+      rise(one('.transport-row'), 245);
+      carry(from, one('.sleeve img'), 650);
     }
-    mask(one('.sleeve'), 20);
-    words(one('.transport h3'), 55);
+    mask(one('.sleeve'), trackChange ? 20 : 160);
+    words(one('.transport h3'), trackChange ? 55 : 195);
     play(one('.record .scale-marks'),{transform:['rotate(-70deg)','none'],opacity:[0,1]},900,85);
-    play(one('.vinyl'), {transform:['translateX(-42%)','none']}, 790, 105);
+    play(one('.vinyl'), {transform:['translateX(-42%)','none']}, 685, trackChange ? 85 : 235);
+    play(one('.spectrum'), {transform:['scale(.8)','none']}, 640, 260);
+  }
+  function minimize(room, button, destination) {
+    if (!enabled()) return room.close();
+    resetDepth();
+    const from = artwork(one('.sleeve img'));
+    const disc = one('.vinyl').getBoundingClientRect();
+    room.close();
+    spindle(disc, button?.closest('.radio-mini')?.querySelector('.micro-vinyl'));
+    carry(from, destination, 580);
+    play(one('.drawer') || one('#app'), {opacity:[.55,1]}, 380);
   }
   function entrance(first = false) {
     if (!enabled()) return;
@@ -546,23 +578,39 @@ window.afterframeMotion = (() => {
     prints(80);
   }
 
-  function theme(button, change) {
+  function theme(rect, change, id) {
     if (!enabled() || !document.startViewTransition) return change();
-    const rect = button.getBoundingClientRect();
     const x = rect.left + rect.width/2, y = rect.top + rect.height/2;
-    const radius = Math.hypot(Math.max(x, innerWidth-x), Math.max(y, innerHeight-y));
-    const origin = 'px at ' + x + 'px ' + y + 'px)';
-    // Keep controls from tweening independently inside the new snapshot.
+    const radius = Math.ceil(Math.hypot(Math.max(x, innerWidth-x), Math.max(y, innerHeight-y)))+1;
+    const origin = x+'px '+y+'px';
+    const circle = r => 'circle('+r+'px at '+origin+')';
     const transition = themeChange = document.startViewTransition(() => {
       root.classList.add('changing-theme');
       change();
     });
     transition.ready.then(() => {
-      if (enabled() && themeChange === transition) root.animate(
-        {clipPath:['circle(' + rect.width*.35 + origin, 'circle(' + Math.ceil(radius+1) + origin]},
-        {pseudoElement:'::view-transition-new(root)', duration:compact.matches ? 335 : 595,
-         easing:'cubic-bezier(.5,.04,.16,1)'}
-      );
+      if (!enabled() || themeChange!==transition) return;
+      const frames = {clipPath:[circle(10),circle(radius)]};
+      if (id==='opal') {
+        const ellipse = (a,b) => 'ellipse('+a+'px '+b+'px at '+origin+')';
+        frames.clipPath=[ellipse(10,10),ellipse(radius*.4,radius*.66),ellipse(radius,radius)];
+      } else if (id==='aurora') {
+        frames.clipPath=['polygon(100% 0,100% 0,100% 100%,100% 100%,100% 65%,100% 25%)',
+          'polygon(29% 0,100% 0,100% 100%,61% 100%,38% 65%,44% 25%)',
+          'polygon(0% 0,100% 0,100% 100%,0% 100%,0% 65%,0% 25%)'];
+      } else if (id==='porcelain' || id==='holographic' || id==='cherry') {
+        const stops = id==='porcelain'?'transparent 39%,#000 60%':
+          id==='cherry'?'transparent 31%,#000 69%':
+          'transparent 41%,#0008 44%,#0003 46%,#000b 49%,#0006 51%,#000 54%';
+        delete frames.clipPath;
+        frames.maskImage = ['linear-gradient(110deg,'+stops+')','linear-gradient(110deg,'+stops+')'];
+        frames.maskSize = ['410% 410%','410% 410%'];
+        frames.maskPosition = ['0% 0%','100% 100%'];
+      }
+      try {
+        root.animate(frames, {pseudoElement:'::view-transition-new(root)',
+          duration:compact.matches ? 505 : id==='cherry' ? 755 : 665, easing:'cubic-bezier(.48,.06,.16,1)'});
+      } catch { transition.skipTransition(); }
     }, () => {});
     const done = () => {
       if (themeChange !== transition) return;
@@ -654,5 +702,5 @@ window.afterframeMotion = (() => {
     delete root.dataset.opening;
     one('#opening')?.remove();
   }
-  return {entrance, artwork, deskArt, detailArt, detail, back, catalog, theme, listening, orbits, observePrints};
+  return {entrance, artwork, deskArt, detailArt, detail, back, catalog, theme, listening, minimize, orbits, observePrints};
 })();

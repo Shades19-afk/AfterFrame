@@ -130,7 +130,7 @@ document.addEventListener('load',event=>{
     const tile=document.createElement('canvas');
     tile.width=tile.height=16;
     try{
-      const ctx=tile.getContext('2d');
+      const ctx=tile.getContext('2d',{willReadFrequently:true});
       ctx.drawImage(img,0,0,16,16);
       const pixels=ctx.getImageData(0,0,16,16).data;
       const sum=[0,0,0];
@@ -201,33 +201,69 @@ function spotlight(r){
     </div>
   </article>`;
 }
-const systemTheme=matchMedia('(prefers-color-scheme: dark)');
-const themeRoot=document.documentElement;
-let explicitTheme=themeRoot.dataset.theme;
+const palette = $('#palette');
+const studioRoot = document.documentElement;
 function themeButton(){
-  return `<button class="theme-btn" title="${themeRoot.dataset.theme==='dark'?'Use light theme':'Use dark theme'}" data-action="theme" aria-label="Dark theme" aria-pressed="${themeRoot.dataset.theme==='dark'}">
-    <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path class="moon" d="M20.4 14.4A9 9 0 0 1 9.6 3.6a9 9 0 1 0 10.8 10.8Z"/>
-      <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
-    </svg></button>`;
+  const name = atmospheres[studioRoot.dataset.atmosphere][0];
+  return `<button class="theme-btn" title="Studio atmosphere · ${name}" data-action="theme"
+    aria-haspopup="dialog" aria-controls="palette" aria-expanded="false"
+    aria-label="Studio atmosphere · ${name}"><span class="swatch" aria-hidden="true"></span></button>`;
 }
-function applyTheme(){
-  const dark=(explicitTheme|| (systemTheme.matches?'dark':'light'))==='dark';
-  themeRoot.dataset.theme=dark?'dark':'light';
-  $('meta[name="theme-color"]').content=dark?'#191d1c':'#eeece4';
-  for(const b of $$('.theme-btn')){
-    b.setAttribute('aria-pressed',String(dark));
-    b.title=dark?'Use light theme':'Use dark theme';
-  }
+palette.innerHTML = Object.entries(atmospheres).map(([id,[name]]) =>
+  `<button data-palette="${id}"><span class="swatch" aria-hidden="true"></span>${name}${icon('check',18)}</button>`
+).join('');
+let paletteControl, paletteRevision = 0;
+function closePalette() {
+  if (!palette.open) return;
+  palette.close();
+  paletteControl.setAttribute('aria-expanded','false');
+  paletteControl.focus({preventScroll:true});
 }
-function toggleTheme(){
-  explicitTheme=themeRoot.dataset.theme==='dark'?'light':'dark';
-  applyTheme();
-  try{localStorage.setItem('afterframe.theme',explicitTheme)}
-  catch{notify('Theme changed for this session only.')}
+function openPalette(control) {
+  paletteControl = control;
+  const box = control.getBoundingClientRect();
+  control.setAttribute('aria-expanded','true');
+  const options = $$('button',palette);
+  const chosen = options.find(b=>b.dataset.palette===studioRoot.dataset.atmosphere);
+  for (const b of options) b.setAttribute('aria-pressed',String(b===chosen));
+  palette.style.right = Math.max(10,innerWidth-box.right)+'px';
+  palette.style.top = Math.max(8,Math.min(innerHeight-324,box.bottom+9))+'px';
+  palette.showModal();
+  chosen.focus({preventScroll:true});
+  palette.scrollTop = Math.max(0,chosen.offsetTop-palette.clientHeight/2);
 }
-systemTheme.addEventListener('change',applyTheme);
-applyTheme();
+palette.addEventListener('cancel',e=>{e.preventDefault();closePalette()});
+palette.addEventListener('keydown',e=>{
+  const keys = ['ArrowUp','ArrowDown','Home','End'];
+  if (!keys.includes(e.key)) return;
+  e.preventDefault();
+  const items = $$('button',palette), i = items.indexOf(document.activeElement);
+  const next = e.key==='Home'?0:e.key==='End'?items.length-1:i+(e.key==='ArrowDown'?1:-1);
+  items[(next+items.length)%items.length].focus();
+});
+palette.addEventListener('click',e=>{
+  const button = e.target.closest('[data-palette]');
+  if (!button) return closePalette();
+  const id = button.dataset.palette;
+  const rect = $('.swatch',button).getBoundingClientRect();
+  closePalette();
+  const revision = ++paletteRevision;
+  if (id===studioRoot.dataset.atmosphere) return;
+  studioMotion.theme(rect,()=>{
+    if (revision!==paletteRevision) return;
+    setAtmosphere(id);
+    const label = 'Studio atmosphere · '+atmospheres[id][0];
+    for(const b of $$('.theme-btn')){
+      b.title = label;
+      b.setAttribute('aria-label',label);
+    }
+    $('#atmosphere-status').textContent = label;
+    radio.recolor?.();
+    try{localStorage.setItem('afterframe.atmosphere',id)}
+    catch{notify('Atmosphere changed for this session only.')}
+  },id);
+});
+window.addEventListener('resize',closePalette);
 function wordmark(action){
   return `<button class="brand" data-action="${action}" aria-label="Afterframe release desk"><img src="assets/favicon.svg" alt="">AFTERFRAME<span>.</span></button>`;
 }
@@ -1245,7 +1281,7 @@ async function hydrate(){
 // Interaction layer — event delegation keeps render cycles deterministic.
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const action=b.dataset.action;const r=byId(selected);if(b.tagName==='BUTTON'&&b.closest('form')&&b.type==='submit'&&action!=='cancel-form')return;switch(action){
     case'layout':case'month':case'today':case'pick-day':case'all-days':studioMotion.catalog(()=>calendarAction(action,b),action==='layout');break;
-    case'theme':studioMotion.theme(b,toggleTheme);break;case'desk':case'guide':{
+    case'theme':openPalette(b);break;case'desk':case'guide':{
       view=action;
       render();
       window.scrollTo(0,0);
@@ -1263,7 +1299,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
   studioMotion.catalog(renderRows,false);break;case'clear':calendarDay='';query='';statusFilter='All statuses';typeFilter='All types';period='all';render();$('#query').focus();break;case'jump':openRelease(b.dataset.id,b.dataset.value);break;case'inspect':openRelease(b.dataset.id,'preflight');break;case'open':openRelease(b.dataset.id);break;case'close':closeOverlay();break;case'tab':if(b.dataset.value===tab)break;tab=b.dataset.value;renderDrawer();break;case'edit':if(r)showForm(r);break;case'cancel-form':e.preventDefault();if(r){renderDrawer()}else closeOverlay();break;case'delete':if(r&&confirm(`Delete “${r.title}” and its stored files from this device? This cannot be undone.`)){data=data.filter(x=>x.id!==r.id);if(persist())for(const k of ['cover','media'])if(r[k]?.key)delFile(r[k].key);render();closeOverlay();notify('Release deleted.')}break;case'release':if(r&&state(r)==='Ready'){stopTeaser();r.released=true;persist();render();renderDrawer();notify('Marked as released. No external publication was performed.')}break;case'unrelease':if(r){stopTeaser();r.released=false;persist();render();renderDrawer();notify('Release returned to active tracking.')}break;case'remove-asset':if(r){const k=b.dataset.value;pending.get(r)?.delete(k);const old=r[k];r[k]=null;r.released=false;if(persist()&&old?.key)delFile(old.key);render();renderDrawer();notify('Asset removed.')}break;case'sample-cover':if(r)await uploadFile(r,'cover',null,true);break;case'preview':await playTeaser(false);break;case'record':await playTeaser(true);break;case'stop':if(teaser)finishPlayback(teaser);break;case'download':downloadTeaser();break;case'reset':resetSamples();break;}});
 document.addEventListener('input',e=>{if(e.target.id==='query'){query=e.target.value;renderRows()}if(e.target.id==='excerpt')updateExcerpt(teaser)});
 document.addEventListener('change',e=>{if(e.target.id==='status-filter'){statusFilter=e.target.value;renderRows()}if(e.target.id==='type-filter'){typeFilter=e.target.value;renderRows()}if(e.target.dataset.upload){const r=byId(selected);if(r){uploadFile(r,e.target.dataset.upload,e.target.files[0]);e.target.value=''}}});
-document.addEventListener('keydown',e=>{if($('#listening').open)return;
+document.addEventListener('keydown',e=>{if($('#listening').open||palette.open)return;
   if(e.target.matches('[role=tab]')&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
     e.preventDefault();
     const tabs=$$('[role=tab]'),i=tabs.indexOf(e.target);

@@ -17,12 +17,11 @@ function createStudioRadio(){
 
   function mini(){
     return `<div class="radio-mini" role="group" aria-label="Studio Radio">
-      <button class="radio-toggle" data-radio="toggle" aria-label="Play radio">${toggle}</button>
+      <button class="radio-toggle" data-radio="toggle" aria-label="Play radio"><i class="micro-vinyl" aria-hidden="true"></i>${toggle}</button>
       <button class="tune-in" data-radio="expand" aria-haspopup="dialog" title="Studio Radio">
-        <span class="sr-only">Expand </span>
-        <span class="station-copy"><span class="mono">Studio Radio</span> <b></b></span>
-        <canvas width="164" height="64" aria-hidden="true"></canvas>
-        <span class="radio-symbol">${glyph('M2 10v4m4-7v10m4-14v18m4-14v10m4-8v6m4-5v4',22)}</span>${expand}
+        <span class="station-copy"><strong>Studio Radio</strong> <small>Tune in</small></span><span class="compact-station" aria-hidden="true">Radio</span>
+        <canvas width="108" height="72" aria-hidden="true"></canvas>
+        ${expand}
       </button>
     </div>`;
   }
@@ -30,7 +29,7 @@ function createStudioRadio(){
     return `<button class="listen-work radio-toggle" data-radio="track" data-track="${esc(r.id)}" aria-label="Play ${esc(r.title)}">${toggle}</button>`;
   }
 
-  room.innerHTML=`<div class="wrap">
+  room.innerHTML=`<div class="room-fill" aria-hidden="true"></div><div class="wrap">
     <header class="station-head">
       <h2 id="station-name"><img src="assets/favicon.svg" alt="">Studio Radio<span>.</span></h2>
       <button data-radio="collapse" autofocus aria-label="Minimize Studio Radio">Minimize ${glyph('M4 12h16')}</button>
@@ -181,7 +180,7 @@ function createStudioRadio(){
     const active=playing();
     const title=current?.title||'No songs yet';
     for(const mini of $$('.radio-mini')){
-      $('b',mini).textContent=title;
+      $('small',mini).textContent=active?title:player.currentTime?'Resume':'Tune in';
       const expand=$('.tune-in',mini);
       expand.title=blocked()?'Radio paused during Teaser Studio playback':'Studio Radio · '+title;
       expand.disabled=blocked();
@@ -224,11 +223,19 @@ function createStudioRadio(){
   const scope=$('.spectrum',room);
   const ink=scope.getContext('2d');
   let phase=0, bass=0, presence=0, air=0;
+  let arc=[],rings;
   function prepareScope(){
     const width=compact.matches?600:1100;
     if(scope.width!==width){
       scope.width=width;
       scope.height=Math.round(width*.92/1.14);
+      const count=compact.matches?72:128;
+      rings=compact.matches?7:12;
+      arc=Array.from({length:count+1},(_,i)=>{
+        const t=i/count, a=(t-.5)*4.1;
+        return {a,x:Math.cos(a),y:Math.sin(a),ux:Math.cos((t-.5)*3.5),
+          uy:Math.sin((t-.5)*3.5),frequency:45*270**t};
+      });
     }
   }
   function band(low,high){
@@ -238,32 +245,55 @@ function createStudioRadio(){
     for(let i=start;i<end;i++)sum+=spectrum[i]**2;
     return Math.sqrt(sum/Math.max(1,end-start))/255;
   }
-  function drawScope(dt){
+  const light=$('#light');
+  let signal,accent,radiant,lightTime=0;
+  function recolor(){
+    const colors=getComputedStyle(document.documentElement);
+    signal=colors.getPropertyValue('--signal').trim()||'#ffa38c';
+    accent=colors.getPropertyValue('--focus').trim()||'#aa392b';
+    radiant=['opal','aurora','holographic'].includes(document.documentElement.dataset.atmosphere);
+    light.removeAttribute('style');
+  }
+  function sample(dt){
     analyser.getByteFrequencyData(spectrum);
-    const ease=1-Math.exp(-dt/100);
+    const ease=1-Math.exp(-dt/125);
     bass+=(band(40,210)-bass)*ease;
     presence+=(band(210,2300)-presence)*ease;
     air+=(band(2300,11500)-air)*ease;
     phase+=dt*(.00032+.00056*bass);
+  }
+  function illuminate(now){
+    if (!radiant || now-lightTime<125) return;
+    lightTime=now;
+    const surface=room.open?room:light;
+    surface.style.setProperty('--intensity',(bass*.105).toFixed(3));
+    surface.style.setProperty('--flow',(Math.sin(phase)*presence*9).toFixed(2)+'%');
+    surface.style.setProperty('--glint',(air*.2).toFixed(3));
+  }
+  function equalizer(c){
+    c.fillStyle=visual.closest('.studio')?signal:accent;
+    for(let i=0;i<9;i++){
+      const k=Math.max(1,Math.round(55*80**(i/8)*analyser.fftSize/context.sampleRate));
+      const height=7+55*(spectrum[k]||0)/255;
+      c.fillRect(12*i+2,(72-height)/2,7,height);
+    }
+  }
+  function drawScope(){
     ink.resetTransform();
     ink.clearRect(0,0,scope.width,scope.height);
     const scale=scope.width/1140;
     ink.setTransform(scale,0,0,scale,650*scale,scope.height/2);
-    const count=compact.matches?76:144;
-    const rings=compact.matches?7:13;
+    const binScale=analyser.fftSize/context.sampleRate;
     // Individual frequency strokes are logarithmic, with bass at the top.
     ink.beginPath();
-    for(let i=0;i<=count;i++){
-      const t=i/count, a=(t-.5)*3.5;
-      const index=Math.round(45*270**t*analyser.fftSize/context.sampleRate);
-      const level=(spectrum[index]||0)/255;
-      const x=Math.cos(a),y=Math.sin(a);
+    for(const {ux,uy,frequency} of arc){
+      const level=(spectrum[Math.round(frequency*binScale)]||0)/255;
       const length=3+level**2*62;
-      ink.moveTo(338*x,338*y);
-      ink.lineTo((338-length)*x,(338-length)*y);
+      ink.moveTo(338*ux,338*uy);
+      ink.lineTo((338-length)*ux,(338-length)*uy);
     }
     ink.lineWidth=2;
-    ink.strokeStyle='#ffac93';
+    ink.strokeStyle=signal;
     ink.stroke();
     // Radial sections of a twisting ribbon. The midrange bends the mesh
     // while low frequencies expand its radius and high frequencies light it.
@@ -271,15 +301,14 @@ function createStudioRadio(){
     for(let j=0;j<rings;j++){
       const v=j/(rings-1);
       ink.beginPath();
-      for(let i=0;i<=count;i++){
-        const a=(i/count-.5)*4.1;
+      for(const {a,x,y} of arc){
         const fold=Math.sin(a*3+twist+v*2.7);
         const r=386+20*bass+(v-.5)*32+fold*(10+presence*34)+
           Math.sin(5*a-phase+v*4)*8;
-        ink.lineTo(r*Math.cos(a),r*Math.sin(a));
+        ink.lineTo(r*x,r*y);
       }
       ink.globalAlpha=j===0 ? .88 : .16+v*.25+air*.32;
-      ink.strokeStyle=j===0?'#ff8970':'#ceeceb';
+      ink.strokeStyle=j===0?signal:'#ceeceb';
       ink.lineWidth=j===0?2:1.25;
       ink.stroke();
     }
@@ -290,7 +319,7 @@ function createStudioRadio(){
       ink.beginPath();
       ink.arc(0,0,radius,a-.44,a);
       ink.lineWidth=1.6;
-      ink.strokeStyle=i===1?'#fff5df':'#ff876d';
+      ink.strokeStyle=i===1?'#fff5df':signal;
       ink.stroke();
       ink.beginPath();
       ink.arc(radius*Math.cos(a),radius*Math.sin(a),4+bass*3,0,Math.PI*2);
@@ -319,7 +348,7 @@ function createStudioRadio(){
       print=$$('.listen-work').find(b=>b.dataset.track===current?.id)?.closest('.work');
       if(!print&&$('.hero-art')?.dataset.art===current?.id)print=$('.hero-visual');
     }
-    const surface=room.open?$('.turntable'):visual;
+    const surface=room.open?$('.turntable'):visual?.closest('.radio-mini');
     if(watched!==surface){
       visibility?.disconnect();
       watched=surface;
@@ -329,7 +358,13 @@ function createStudioRadio(){
     const active=!!(visual && inView && !motion.matches && !document.hidden && analyser &&
       !player.paused && !player.ended && !muted && volume && !blocked());
     room.classList.toggle('reactive',active&&room.open);
-    if(!active)return;
+    for(const mini of $$('.radio-mini'))mini.classList.toggle('reactive',active&&!room.open&&mini.contains(visual));
+    if(!active || room.open || overlay.firstElementChild)light.removeAttribute('style');
+    if(!active){
+      for(const prop of ['--intensity','--flow','--glint'])room.style.removeProperty(prop);
+      return;
+    }
+    if(!signal)recolor();
     const c=visual.getContext('2d');
     if(!c)return;
     if(room.open && ink)prepareScope();
@@ -339,13 +374,20 @@ function createStudioRadio(){
       const dt=now-lastDraw;
       if(dt<(compact.matches?40:32))return;
       lastDraw=now;
+      sample(Math.min(66,dt));
+      c.clearRect(0,0,w,h);
+      if(room.open || !overlay.firstElementChild)illuminate(now);
+      if(!room.open){
+        equalizer(c);
+        print?.style.setProperty('--pulse',bass.toFixed(3));
+        return;
+      }
       analyser.getByteTimeDomainData(samples);
       let energy=0;
-      c.clearRect(0,0,w,h);
-      c.lineWidth=room.open?3:2.6;
-      c.strokeStyle=room.open?'#ffa38c':'#ff826c';
+      c.lineWidth=3;
+      c.strokeStyle=signal;
       c.beginPath();
-      const stride=room.open?3:12;
+      const stride=3;
       for(let i=0;i<samples.length;i+=stride){
         const amplitude=(samples[i]-128)/128;
         energy+=amplitude*amplitude;
@@ -353,26 +395,43 @@ function createStudioRadio(){
       }
       c.stroke();
       power=power*.8+.2*Math.min(1,Math.sqrt(energy*stride/samples.length)*6);
-      if(room.open && ink)drawScope(Math.min(66,dt));
+      if(ink)drawScope();
       print?.style.setProperty('--pulse',power.toFixed(3));
     }
-    frame=requestAnimationFrame(trace);
+    lastDraw=0;
+    trace(performance.now());
   }
   compact.addEventListener('change',animate);
+  let opener;
+  function deskCover(){
+    return overlay.firstElementChild?
+      (current?.id===selected?studioMotion.detailArt():null):studioMotion.deskArt(current?.id);
+  }
+  function minimize(){
+    if(studioMotion.minimize)studioMotion.minimize(room,opener,deskCover());
+    else room.close();
+    animate();
+  }
+  room.addEventListener('cancel',event=>{event.preventDefault();minimize()});
+  // Allocate the backing store outside the first play gesture.
+  if(window.requestIdleCallback)requestIdleCallback(()=>{
+    if(!room.open && !motion.matches && !blocked() && ink)prepareScope();
+  });
   document.addEventListener('click',event=>{
     const button=event.target.closest('[data-radio]');
     if(!button||button.disabled)return;
     const action=button.dataset.radio;
     if(action==='expand'){
-      const art=overlay.firstElementChild?
-        (current?.id===selected?studioMotion.detailArt():null):studioMotion.deskArt(current?.id);
-      const from=studioMotion.artwork(art);
+      opener=button;
+      const disc=$('.micro-vinyl',button.closest('.radio-mini')).getBoundingClientRect();
+      room.style.setProperty('--origin',(disc.left+disc.width/2)+'px '+(disc.top+disc.height/2)+'px');
+      const from=studioMotion.artwork(deskCover());
       queue();
       room.showModal();
       room.scrollTop=0;
       refresh();
-      studioMotion.listening?.(false,from);
-    }else if(action==='collapse')room.close();
+      studioMotion.listening?.(false,from,disc);
+    }else if(action==='collapse')minimize();
     else if(action==='mute'){
       muted=!muted;
       if(!muted&&!volume)volume=.8;
@@ -420,5 +479,5 @@ function createStudioRadio(){
   motion.addEventListener('change',animate);
   document.addEventListener('visibilitychange',animate);
   levels();
-  return {sync,mini,trackButton,refresh,pause};
+  return {sync,mini,trackButton,refresh,pause,recolor};
 }
