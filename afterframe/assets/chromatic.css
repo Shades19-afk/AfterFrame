@@ -140,15 +140,6 @@ body {background:transparent;isolation:isolate}
     transform:translateX(var(--flow,0%));transition:opacity .7s,transform 1.4s ease-out;
   }
 }
-@media(min-width:1001px) {
-  .station-copy {min-width:0;grid-template-columns:minmax(0,1fr)}
-  .radio-mini.broadcast:not(.reactive) .station-copy {width:108px}
-  .radio-mini.broadcast:not(.reactive) .tune-in>svg {display:block}
-}
-.radio-mini.broadcast:not(.reactive) canvas {display:none}
-@media(max-width:1000px) {
-  .radio-mini.broadcast:not(.reactive) .tune-in .compact-station {display:block}
-}
 :root[data-atmosphere] :is(.hero,.summary-pane) :focus-visible {outline-color:var(--signal)}
 @media(max-width:349px) {
   .calendar-view.wrap {width:calc(100% - 4px);max-width:none;padding-inline:14px}

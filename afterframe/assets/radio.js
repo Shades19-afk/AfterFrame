@@ -1,10 +1,6 @@
 // The media graph outlives desk, gallery and inspector renders.
 function createStudioRadio(){
-  // A station exclusive has no release record or user-owned files.
-  const redline={
-    id:'AF-R01',title:'Redline',artist:'AFTERFRAME · OpenAI Sound',
-    art:'assets/redline.svg',media:{src:'assets/redline.mp3',duration:54}
-  };
+  const trimDb={'assets/redline.mp3':-3.4,'assets/after-hours.mp3':-2.5};
   const player = new Audio();
   player.preload = 'none';
   const room = $('#listening');
@@ -13,7 +9,7 @@ function createStudioRadio(){
   const cover = r => r && coverSrc(r) || 'assets/favicon.svg';
   const glyph = (path,size=20) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
   const toggle = `<span class="start">${icon('play',18)}</span><span class="halt">${icon('pause',18)}</span>`;
-  const expand = glyph('M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7',16);
+  const listIcon = glyph('M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11',18);
   const step = glyph('M5 5v14l11-7zM19 5v14');
   let tracks=[], current, sourceKey, objectURL, intent=0, pendingPlay=false;
   let context, analyser, gain, samples, seekTo=0, volume=.8, muted=false;
@@ -22,12 +18,16 @@ function createStudioRadio(){
 
   function mini(){
     return `<div class="radio-mini" role="group" aria-label="Studio Radio">
-      <button class="radio-toggle" data-radio="toggle" aria-label="Play radio"><i class="micro-vinyl" aria-hidden="true"></i>${toggle}</button>
-      <button class="tune-in" data-radio="expand" aria-haspopup="dialog" title="Studio Radio">
-        <span class="station-copy"><strong>Studio Radio</strong> <small>Tune in</small></span><span class="compact-station" aria-hidden="true">Radio</span>
+      <button class="tune-in" data-radio="expand" aria-haspopup="dialog">
+        <i class="micro-vinyl" aria-hidden="true"><img alt=""></i>
+        <span class="station-copy"><strong>Studio Radio</strong> <small aria-live="polite"></small></span>
         <canvas width="108" height="72" aria-hidden="true"></canvas>
-        ${expand}
       </button>
+      <button data-radio="prev" aria-label="Previous track" title="Previous track">${step}</button>
+      <button class="radio-toggle" data-radio="toggle">${toggle}</button>
+      <button data-radio="next" aria-label="Next track" title="Next track">${step}</button>
+      <button data-radio="list" aria-expanded="false" aria-label="Track list" title="Track list">${listIcon}</button>
+      <div class="mini-queue" role="group" aria-label="Available tracks" hidden></div>
     </div>`;
   }
   function trackButton(r){
@@ -71,20 +71,22 @@ function createStudioRadio(){
   const duration=()=>Number.isFinite(player.duration)?player.duration:current?.media.duration||0;
   const blocked=()=>!!teaser?.run;
   function position(){
-    if(!room.open)return;
     const seconds=player.readyState?player.currentTime:seekTo;
     const length=duration();
+    const elapsed=(length?seconds/length*100:0)+'%';
+    for(const mini of $$('.radio-mini'))mini.style.setProperty('--elapsed',elapsed);
+    if(!room.open)return;
     seek.max=length;
     seek.value=seconds;
     seek.setAttribute('aria-valuetext',clock(seconds)+' of '+clock(length));
-    seek.style.setProperty('--elapsed',(length?seconds/length*100:0)+'%');
+    seek.style.setProperty('--elapsed',elapsed);
     const time=$('#radio-time'), total=$('#radio-length');
     if(time.textContent!==clock(seconds))time.textContent=clock(seconds);
     if(total.textContent!==clock(length))total.textContent=clock(length);
   }
   function levels(){
     // Match the bundled -18.5 LUFS demo. Keep user masters and the analyser untouched.
-    const value=muted?0:volume*(current===redline?10**(-3.4/20):1);
+    const value=muted?0:volume*10**((trimDb[current?.media.src]||0)/20);
     player.muted=muted;
     if(gain)gain.gain.setTargetAtTime(value,context.currentTime,.012);
     else player.volume=value;
@@ -129,18 +131,26 @@ function createStudioRadio(){
   }
   function choose(r){
     const key=r?.media.key||r?.media.src;
-    if(key!==sourceKey||current?.id!==r?.id)unload();
+    const changed=key!==sourceKey;
+    if(changed||current?.id!==r?.id)unload();
     sourceKey=key;
-    const changeLevel=(current===redline)!==(r===redline);
     current=r;
-    if(changeLevel)levels();
+    if(changed)levels();
   }
   function sync(){
-    tracks=data.filter(r=>r.type==='Song'&&(r.media?.key||r.media?.src)).sort(byDate);
-    const first=tracks.find(r=>!past(r))||tracks[0]||redline;
-    tracks.splice(tracks.indexOf(first)+1,0,redline);
+    const songs=data.filter(r=>r.type==='Song'&&(r.media?.key||r.media?.src)).sort(byDate);
+    tracks=[...new Map(songs.map(r=>[r.id,r])).values()];
+    const first=tracks.find(r=>!past(r))||tracks[0];
     choose(tracks.find(r=>r.id===current?.id)||first);
     if(room.open)queue();
+  }
+  function advance(offset,resume){
+    if(tracks.length<2||blocked())return;
+    const index=(tracks.indexOf(current)+offset+tracks.length)%tracks.length;
+    choose(tracks[index]);
+    refresh();
+    if(room.open)studioMotion.listening?.(true);
+    if(resume)play();
   }
   async function play(){
     if(!current||blocked())return;
@@ -171,13 +181,13 @@ function createStudioRadio(){
     }catch{
       if(ticket!==intent)return;
       unload();
-      message.textContent=current===redline?'Could not load Redline. Check your connection and try again.':'Playback failed. Check the song file in the release checklist.';
+      message.textContent=current.media.src?'Could not load '+current.title+'. Check your connection and try again.':'Playback failed. Check the song file in the release checklist.';
       if(!room.open)notify(message.textContent);
       refresh();
     }
   }
-  function queue(){
-    $('.tracks',room).innerHTML=tracks.map((r,i)=>`
+  function queue(target=$('.tracks',room)){
+    target.innerHTML=tracks.map((r,i)=>`
       <button data-radio="track" data-track="${esc(r.id)}">
         <span class="sr-only"></span>
         <span class="mono">${String(i+1).padStart(2,'0')}</span>
@@ -186,14 +196,59 @@ function createStudioRadio(){
         <span class="mono">${clock(r.media.duration||0)}</span>${toggle}
       </button>`).join('');
   }
+  function closeList(restore=false){
+    const list=$('.mini-queue:not([hidden])');
+    if(!list)return;
+    const button=$('[data-radio=list]',list.parentElement);
+    list.hidden=true;
+    list.replaceChildren();
+    button.setAttribute('aria-expanded','false');
+    if(restore)button.focus({preventScroll:true});
+  }
+  function toggleList(button){
+    const list=$('.mini-queue',button.parentElement);
+    if(!list.hidden)return closeList(true);
+    queue(list);
+    list.hidden=false;
+    button.setAttribute('aria-expanded','true');
+    refresh();
+    const selected=$('[aria-current=true]',list)||$('button',list);
+    selected?.focus({preventScroll:true});
+    if(selected)list.scrollTop=selected.offsetTop-(list.clientHeight-selected.offsetHeight)/2;
+  }
+  function dismissList(event){
+    const mini=$('.mini-queue:not([hidden])')?.parentElement;
+    if(mini&&!mini.contains(event.target))closeList();
+  }
+  document.addEventListener('pointerdown',dismissList);
+  document.addEventListener('focusin',dismissList);
+  document.addEventListener('keydown',event=>{
+    const list=$('.mini-queue:not([hidden])');
+    if(!list)return;
+    if(event.key==='Escape'){
+      event.preventDefault();
+      event.stopPropagation();
+      closeList(true);
+    }else if(list.contains(event.target)&&['ArrowUp','ArrowDown','Home','End'].includes(event.key)){
+      event.preventDefault();
+      const items=$$('button',list);
+      const next=items.indexOf(event.target)+(event.key==='ArrowUp'?-1:1);
+      items[event.key==='Home'?0:event.key==='End'?items.length-1:(next+items.length)%items.length].focus();
+    }
+  },true);
   function refresh(){
     const active=playing();
     const title=current?.title||'No songs yet';
     for(const mini of $$('.radio-mini')){
-      $('small',mini).textContent=active?title:player.currentTime?'Resume':'Tune in';
+      const label=$('small',mini);
+      if(label.textContent!==title)label.textContent=title;
+      const img=$('.micro-vinyl img',mini);
+      if(img.getAttribute('src')!==cover(current))img.src=cover(current);
       const expand=$('.tune-in',mini);
-      expand.title=blocked()?'Radio paused during Teaser Studio playback':'Studio Radio · '+title;
+      expand.title=blocked()?'Radio paused during Teaser Studio playback':'Open Studio Radio · '+title;
+      expand.setAttribute('aria-label','Open Studio Radio '+title);
       expand.disabled=blocked();
+      $('[data-radio=list]',mini).disabled=!tracks.length||blocked();
       mini.classList.toggle('broadcast',active);
     }
     for(const button of $$('[data-radio=toggle],[data-radio=track]')){
@@ -203,11 +258,15 @@ function createStudioRadio(){
       const live=selected&&active;
       button.classList.toggle('broadcast',live);
       const verb=live?'Pause ':'Play ';
-      if(button.closest('.tracks'))$('.sr-only',button).textContent=verb;
+      button.title=verb+(track?.title||'radio');
+      if(button.closest('.tracks,.mini-queue'))$('.sr-only',button).textContent=verb;
       else button.setAttribute('aria-label',verb+(track?.title||'radio'));
       button.disabled=!track||blocked();
       if(id)button.setAttribute('aria-current',String(selected));
     }
+    if(blocked())closeList();
+    for(const button of $$('[data-radio=next],[data-radio=prev]'))button.disabled=tracks.length<2||blocked();
+    position();
     room.classList.toggle('broadcast',active);
     if(room.open){
       const src=cover(current);
@@ -221,9 +280,7 @@ function createStudioRadio(){
         heading.innerHTML=titleWords(title);
       }
       $('.performer',room).textContent=current?(isSample(current)?'Sample · ':'')+(current.artist||'Independent'):'Add audio to a song in the release checklist.';
-      for(const button of $$('[data-radio=next],[data-radio=prev]'))button.disabled=tracks.length<2||blocked();
       seek.disabled=!current;
-      position();
     }
     animate();
   }
@@ -431,6 +488,8 @@ function createStudioRadio(){
     const button=event.target.closest('[data-radio]');
     if(!button||button.disabled)return;
     const action=button.dataset.radio;
+    if(action==='list')return toggleList(button);
+    closeList(!!button.closest('.mini-queue'));
     if(action==='expand'){
       opener=button;
       const disc=$('.micro-vinyl',button.closest('.radio-mini')).getBoundingClientRect();
@@ -447,12 +506,7 @@ function createStudioRadio(){
       if(!muted&&!volume)volume=.8;
       levels();
     }else if(action==='next'||action==='prev'){
-      const offset=action==='next'?1:-1;
-      const resume=playing();
-      choose(tracks[(tracks.indexOf(current)+offset+tracks.length)%tracks.length]);
-      refresh();
-      studioMotion.listening?.(true);
-      if(resume)play();
+      advance(action==='next'?1:-1,playing());
     }else{
       const id=button.dataset.track;
       const changing=id&&id!==current?.id;
@@ -478,8 +532,12 @@ function createStudioRadio(){
     if(seekTo)player.currentTime=Math.min(seekTo,duration());
     position();
   });
-  player.addEventListener('timeupdate',()=>{if(room.open)position()});
-  player.addEventListener('ended',()=>{seekTo=0;refresh()});
+  player.addEventListener('timeupdate',position);
+  player.addEventListener('ended',()=>{
+    seekTo=0;
+    if(player.ended&&tracks.length>1&&!blocked())advance(1,true);
+    else refresh();
+  });
   player.addEventListener('pause',refresh);
   player.addEventListener('playing',refresh);
   document.addEventListener('play',event=>{

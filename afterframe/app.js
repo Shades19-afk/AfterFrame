@@ -18,25 +18,45 @@ const AS='assets/';const KEY='afterframe.v1';
 const sampleCover={name:'residual-cover.webp',src:AS+'frequency-cover.webp',width:1200,height:1200,mime:'image/webp'};
 const sampleAudio={name:'residual-demo.wav',src:AS+'residual-demo.wav',duration:36,mime:'audio/wav'};
 const SAMPLE_START='afterframe.sampleStart';
-const sampleOffsets={'AF-001':3,'AF-002':7,'AF-003':12,'AF-004':-5,'AF-005':-16};
+const SAMPLE_VERSION='afterframe.sampleVersion';
+const catalogVersion=2;
+const sampleOffsets={'AF-001':3,'AF-002':7,'AF-003':12,'AF-004':-5,'AF-005':-16,'AF-R01':-9,'AF-R02':-2};
 let sampleStart=day();
 const sampleDate=id=>day(sampleOffsets[id],sampleStart);
+function studioSingle(id,title,slug,genre,notes,duration,extension,size){
+  const image=slug+'.'+extension;
+  return {
+    id,title,type:'Song',date:sampleDate(id),artist:'AFTERFRAME',released:true,sample:true,
+    credits:'Creative direction and production — AFTERFRAME · Instrumental generated with OpenAI Sound',
+    notes,info:{format:'Single',genre,language:'Instrumental',producers:'AFTERFRAME'},
+    art:AS+image,cover:{name:image,src:AS+image,width:size,height:size,mime:extension==='svg'?'image/svg+xml':'image/webp'},
+    media:{name:slug+'.mp3',src:AS+slug+'.mp3',duration,mime:'audio/mpeg'}
+  };
+}
+const studioSingles=()=>[
+  studioSingle('AF-R01','Redline','redline','Hard rock',
+    'A driving electric guitar instrumental with bass and acoustic drums. Studio Radio single 01.',54,'svg',1200),
+  studioSingle('AF-R02','After Hours','after-hours','Neo-jazz / Blues rock',
+    'Warm guitar and deep bass give way to a late-night saxophone solo. Studio Radio single 02.',78,'webp',1254)
+];
 const seed=()=>[
 {id:'AF-001',title:'Residual Frequencies',type:'Song',date:sampleDate('AF-001'),artist:'Nacre Studio',credits:'Music & production — Nacre Studio',notes:'An ambient transmission from a place between signal and silence. Original sample composition.',art:AS+'frequency.webp',cover:{name:'residual-banner.webp',src:AS+'frequency.webp',width:1200,height:700,mime:'image/webp'},media:sampleAudio,released:false,sample:true},
 {id:'AF-002',title:'Somewhere, Silence.',type:'Film',date:sampleDate('AF-002'),artist:'Nacre Studio',credits:'Direction & production — Nacre Studio',notes:'A quiet science-fiction short. Sample video is a four-second visual study.',art:AS+'silence.webp',cover:{name:'silence.webp',src:AS+'silence.webp',width:1200,height:700,mime:'image/webp'},media:{name:'silence-preview.mp4',src:AS+'silence-preview.mp4',duration:4,width:1280,height:720,mime:'video/mp4'},released:false,sample:true},
 {id:'AF-003',title:'The Weight of Light',type:'Film',date:sampleDate('AF-003'),artist:'Nacre Studio',credits:'',notes:'An exploration of gravity and memory. Work in progress.',art:AS+'light.webp',cover:null,media:null,released:false,sample:true},
 {id:'AF-004',title:'Signal / 01',type:'Song',date:sampleDate('AF-004'),artist:'Nacre Studio',credits:'Music & production — Nacre Studio',notes:'Archived sample release.',art:AS+'signal.svg',cover:{...sampleCover,name:'signal.svg',src:AS+'signal.svg',mime:'image/svg+xml'},media:sampleAudio,released:true,sample:true},
-{id:'AF-005',title:'A Quiet Arrival',type:'Film',date:sampleDate('AF-005'),artist:'Nacre Studio',credits:'Direction & production — Nacre Studio',notes:'Archived sample release.',art:AS+'arrival.svg',cover:{name:'arrival.svg',src:AS+'arrival.svg',width:1200,height:700,mime:'image/svg+xml'},media:{name:'silence-preview.mp4',src:AS+'silence-preview.mp4',duration:4,width:1280,height:720,mime:'video/mp4'},released:true,sample:true}
+{id:'AF-005',title:'A Quiet Arrival',type:'Film',date:sampleDate('AF-005'),artist:'Nacre Studio',credits:'Direction & production — Nacre Studio',notes:'Archived sample release.',art:AS+'arrival.svg',cover:{name:'arrival.svg',src:AS+'arrival.svg',width:1200,height:700,mime:'image/svg+xml'},media:{name:'silence-preview.mp4',src:AS+'silence-preview.mp4',duration:4,width:1280,height:720,mime:'video/mp4'},released:true,sample:true},
+...studioSingles()
 ];
 function validDate(value){
   if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value.startsWith('0000'))return false;
   const date=new Date(value+'T00:00:00Z');
   return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
 }
-let data,savedRecords,readError=false;
+let data,savedRecords,readError=false,sampleVersion=0;
 try{
   const stored=localStorage.getItem(KEY);
   savedRecords=stored;
+  sampleVersion=Number(localStorage.getItem(SAMPLE_VERSION));
   data=stored===null?seed():JSON.parse(stored);
   if(!Array.isArray(data)||!data.every(r=>r&&typeof r.id==='string'&&typeof r.title==='string'&&
     r.title.trim()&&['Song','Film'].includes(r.type)&&validDate(r.date)&&typeof r.credits==='string'))throw Error();
@@ -53,6 +73,11 @@ try{
         votes.set(start,(votes.get(start)||0)+1);
       }
       sampleStart=[...votes].sort((a,b)=>b[1]-a[1])[0]?.[0]||sampleStart;
+    }
+    // Only append the new singles. Missing older records may have been deleted.
+    if(sampleVersion<catalogVersion){
+      const ids=new Set(data.map(r=>r.id));
+      data.push(...studioSingles().filter(r=>!ids.has(r.id)));
     }
   }
   try{localStorage.setItem(SAMPLE_START,sampleStart)}catch{/* persist reports storage failures */}
@@ -89,7 +114,7 @@ function deskIntro(){
   </div>`;
 }
 function resetSamples(){
-  if(!confirm('Restore the five sample releases relative to today and their original files? This replaces edits and uploads on sample releases only. Releases you created and their files will be kept.'))return;
+  if(!confirm('Restore the '+seed().length+' sample releases relative to today and their original files? This replaces edits and uploads on sample releases only. Releases you created and their files will be kept.'))return;
   try{
     if(localStorage.getItem(KEY)!==savedRecords){
       notify('Releases changed in another tab. Reload before resetting samples.');
@@ -138,6 +163,13 @@ function persist(){
     localStorage.setItem(KEY,records);
     savedRecords=records;
     storageError=false;
+    // Commit the marker only after the catalog write succeeds. Retry on a later save.
+    if(sampleVersion<catalogVersion){
+      try{
+        localStorage.setItem(SAMPLE_VERSION,String(catalogVersion));
+        sampleVersion=catalogVersion;
+      }catch{storageError=true}
+    }
     return true;
   }catch{storageError=true;return false}
 }
@@ -220,7 +252,28 @@ function instruction(r,index){
 }
 
 const byId=id=>data.find(x=>x.id===id);
-function filtered(){return data.filter(r=>(period==='all'||(period==='past'?past(r):!past(r)))&&(statusFilter==='All statuses'||(statusFilter==='Overdue'?overdue(r):state(r)===statusFilter))&&(typeFilter==='All types'||r.type===typeFilter)&&`${r.title} ${r.artist} ${r.id}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>period==='past'?b.date.localeCompare(a.date):a.date.localeCompare(b.date))}
+function setPeriod(value){
+  period=value;
+  featuredId=null;
+  if(statusFilter==='Overdue'&&period==='upcoming'){
+    statusFilter='All statuses';
+    $('#status-filter').value=statusFilter;
+  }
+  for(const item of $$('.seg button')){
+    const active=item.dataset.value===period;
+    item.classList.toggle('active',active);
+    item.setAttribute('aria-pressed',String(active));
+  }
+}
+function filtered(scope=period){
+  const term=query.trim().toLowerCase();
+  return data.filter(r=>
+    (scope==='all'||(scope==='past'?past(r):!past(r)))&&
+    (statusFilter==='All statuses'||(statusFilter==='Overdue'?overdue(r):state(r)===statusFilter))&&
+    (typeFilter==='All types'||r.type===typeFilter)&&
+    `${r.title} ${r.artist} ${r.id}`.toLowerCase().includes(term)
+  ).sort((a,b)=>scope==='past'?byDate(b,a):byDate(a,b));
+}
 function btn(label,action,i,cls='',extra=''){return `<button class="btn ${cls}" data-action="${action}" ${extra}>${i?icon(i,15):''}${label}</button>`}
 function byDate(a,b){return a.date.localeCompare(b.date)}
 function spotlight(r){
@@ -328,6 +381,7 @@ function deskNav(upcoming){
   </nav>`;
 }
 
+let featuredId;
 let catalogView='gallery',calendarMonth=day().slice(0,7),calendarDay='';
 function viewOptions(){
   return `<div class="view-switch" role="group" aria-label="Catalog view">
@@ -463,7 +517,10 @@ function renderRows(){
   if(calendar)renderCalendar(root,rows);
   else{
     $('#result-count').textContent=`${rows.length} ${rows.length===1?'release':'releases'}`;
-    root.innerHTML=rows.map(gallery?galleryWork:releaseRow).join('')||emptyCatalog();
+    const index=gallery?Math.max(0,rows.findIndex(r=>r.id===featuredId)):0;
+    if(!index)featuredId=null;
+    const ordered=index?[...rows.slice(index),...rows.slice(0,index)]:rows;
+    root.innerHTML=ordered.map((r,i)=>gallery?galleryWork(r,i,index,rows.length):releaseRow(r)).join('')||emptyCatalog();
   }
   radio.refresh();
   studioMotion.observePrints?.();
@@ -471,13 +528,24 @@ function renderRows(){
 function titleWords(text){
   return text.trim().split(/\s+/).map(word=>`<span class="title-word">${esc(word)}</span>`).join(' ');
 }
-function leadWork(r){
+function browseRelease(step){
+  const rows=filtered();
+  if(rows.length<2)return;
+  const index=Math.max(0,rows.findIndex(r=>r.id===featuredId));
+  const next=rows[(index+step+rows.length)%rows.length];
+  featuredId=next.id;
+  studioMotion.catalog(renderRows,true);
+  $('.edition [data-action=browse][data-value="'+step+'"]').focus({preventScroll:true});
+  $('#result-count').textContent=rows.length+' releases · Featured release · '+next.title;
+}
+function leadWork(r,index,total){
   const results=checks(r);
   const action=nextAction(r);
   const src=coverSrc(r),id=esc(r.id);
-  const next=period==='upcoming'&&!query&&typeFilter==='All types'&&statusFilter==='All statuses';
+  const next=!index&&period==='upcoming'&&!query&&typeFilter==='All types'&&statusFilter==='All statuses';
   return `<article class="work edition">
-    <button class="work-open" data-action="open" data-id="${id}">
+    <button class="work-open" data-action="open" data-id="${id}" title="Open release details · ${esc(r.title)}">
+      <span class="sr-only">Open release details for</span>
       <span class="work-print">
         ${src?`<img data-art="${id}" src="${esc(src)}" alt="" fetchpriority="high">`:
           `<span class="work-type">${esc(r.title.slice(0,2))}</span>`}
@@ -490,20 +558,26 @@ function leadWork(r){
         <span class="edition-info">${tag(r)}<span class="mono">${results.filter(c=>c.ok).length}/3 checks</span></span>
       </span>
       <span class="edition-date mono"><time datetime="${r.date}">${fmt(r.date)}</time> · ${timeToRelease(r)}</span>
-      <span class="edition-arrow">${icon('arrow',26)}</span>
+      <span class="edition-arrow">Details ${icon('arrow',20)}</span>
     </button>
+    ${total>1?`<div class="edition-browse" role="group" aria-label="Browse releases">
+      <button data-action="browse" data-value="-1" aria-label="Previous release" title="Previous release">${icon('chevron')}</button>
+      <span class="mono">${index+1} / ${total}</span>
+      <button data-action="browse" data-value="1" aria-label="Next release" title="Next release">${icon('chevron')}</button>
+    </div>`:''}
     <div class="edition-tools">
       ${r.type==='Song'&&r.media?radio.trackButton(r):''}
       ${btn(action,'inspect','arrow','inverse',`data-id="${id}"`)}
     </div>
   </article>`;
 }
-function galleryWork(r,index){
-  if(!index)return leadWork(r);
+function galleryWork(r,index,featured,total){
+  if(!index)return leadWork(r,featured,total);
   const src=coverSrc(r),id=esc(r.id);
   const count=checks(r).filter(check=>check.ok).length;
   return `<article class="work">
-    <button class="work-open" data-action="open" data-id="${id}">
+    <button class="work-open" data-action="open" data-id="${id}" title="Open release details · ${esc(r.title)}">
+      <span class="sr-only">Open release details for</span>
       <span class="work-print">
         ${src?`<img data-art="${id}" src="${esc(src)}" alt="" loading="${index<4?'eager':'lazy'}">`:
           `<span class="work-type">${esc(r.title.slice(0,2))}</span>`}
@@ -538,7 +612,7 @@ function guideHTML(){
       <div class="panel"><h3>01 / Plan your release</h3><p>Start with a title and a date. You can change either later. Past includes published releases and overdue plans. Marking a release as published only updates this desk. You distribute it yourself.</p></div>
       <div class="panel"><h3>02 / Get release-ready</h3><p>Open the release checklist. Add a square cover and at least 15 seconds of audio for a song, or wide artwork and a video for a film. Credit everyone involved, including yourself. Ready means the three local checks passed. Platforms have their own rules and you’re responsible for permissions.</p></div>
       <div class="panel"><h3>03 / Promote your release</h3><p>For a ready song, choose 15 seconds in Teaser Studio, preview the vertical video and export it. Keep this tab visible until the download button appears. For a song or film, choose a square announcement or vertical story to download a still image.</p></div>
-      <div class="panel"><h3>Privacy and samples</h3><p>Your details and files stay in this browser on this device. Clearing site data or using private browsing can erase them. Keep your originals. The fictional Nacre Studio releases are for practice. Try the sample cover on Residual Frequencies.</p>
+      <div class="panel"><h3>Privacy and samples</h3><p>Your details and files stay in this browser on this device. Clearing site data or using private browsing can erase them. Keep your originals. The fictional Nacre Studio and AFTERFRAME releases are for practice. Try the sample cover on Residual Frequencies.</p>
         <p>Back up one release from Plan → Release details &amp; backup. Keep your backup private. Restoring adds a personal copy, including any attached files.</p>
         <label class="btn upload-label restore-project">${icon('upload',16)} Restore a backup
           <input type="file" id="restore-backup" accept=".afterframe" aria-label="Restore a backup"></label>
@@ -1462,12 +1536,19 @@ async function hydrate(){
       missing=true;
     }else urls.set(a.key,URL.createObjectURL(file));
   }
+  // Hydration can await IndexedDB. Never migrate over newer work from another tab.
+  if(!readError){
+    try{
+      if(localStorage.getItem(KEY)!==savedRecords)readError=storageError=true;
+    }catch{readError=storageError=true}
+  }
   persist();
   render();
   if(missing)notify('Some local files are unavailable. Check storage or replace them in the release checklist.');
 }
 // Interaction layer — event delegation keeps render cycles deterministic.
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const action=b.dataset.action;const r=byId(selected);if(b.tagName==='BUTTON'&&b.closest('form')&&b.type==='submit'&&action!=='cancel-form')return;switch(action){
+    case'browse':browseRelease(Number(b.dataset.value));break;
     case'layout':case'month':case'today':case'pick-day':case'all-days':studioMotion.catalog(()=>calendarAction(action,b),action==='layout');break;
     case'theme':openPalette(b);break;case'desk':case'guide':{
       view=action;
@@ -1484,14 +1565,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
     case'overdue':period='past';statusFilter='Overdue';typeFilter='All types';query='';calendarDay='';
       if(catalogView==='calendar')focusMonth(filtered()[0]?.date||day());
       render();$('#status-filter').focus();notify('Overdue releases. Change the date or mark a release you already published.');break;
-    case'focus-search':view='desk';render();$('#query').focus();$('#release-section').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});break;case'new':selected=null;showForm();break;case'period':period=b.dataset.value;
-  if(statusFilter==='Overdue'&&period==='upcoming'){
-    statusFilter='All statuses';$('#status-filter').value=statusFilter;
-  }
-  for(const item of $$('.seg button')){
-    item.classList.toggle('active',item===b);
-    item.setAttribute('aria-pressed',String(item===b))
-  }
+    case'focus-search':view='desk';render();$('#query').focus();$('#release-section').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});break;case'new':selected=null;showForm();break;case'period':setPeriod(b.dataset.value);
   studioMotion.catalog(renderRows,false);break;case'clear':calendarDay='';query='';statusFilter='All statuses';typeFilter='All types';period='all';render();$('#query').focus();break;case'jump':openRelease(b.dataset.id,b.dataset.value);break;case'inspect':{
     const item=byId(b.dataset.id);
     if(item)openRelease(item.id,!checks(item).every(c=>c.ok)?'preflight':overdue(item)||item.type==='Film'?'overview':'teaser');
@@ -1524,7 +1598,23 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
     break;
   }
   case'preview':await playTeaser(false);break;case'record':await playTeaser(true);break;case'stop':if(teaser)finishPlayback(teaser);break;case'download':downloadTeaser();break;case'reset':resetSamples();break;}});
-document.addEventListener('input',e=>{if(e.target.id==='query'){query=e.target.value;renderRows()}if(e.target.id==='excerpt')updateExcerpt(teaser)});
+document.addEventListener('input',e=>{
+  if(e.target.id==='query'){
+    query=e.target.value;
+    featuredId=null;
+    // Allow a desk search to find a published release from the initial Upcoming view.
+    if(query.trim()){
+      let matches=filtered();
+      if(period!=='all'&&!matches.length){
+        matches=filtered('all');
+        if(matches.length)setPeriod('all');
+      }
+      if(catalogView==='calendar'&&matches.length)focusMonth(matches[0].date);
+    }
+    renderRows();
+  }
+  if(e.target.id==='excerpt')updateExcerpt(teaser);
+});
 document.addEventListener('change',e=>{
   if(e.target.id==='restore-backup')return projectFiles.restore(e.target);
   if(e.target.id==='status-filter'){statusFilter=e.target.value;
