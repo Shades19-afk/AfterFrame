@@ -56,7 +56,11 @@ Radio loads the selected audio on demand. Both MP3s are 48 kHz stereo. Playback-
 
 ## Views and accessibility
 
-Gallery, List and Calendar share your catalog and filters. In Gallery, use **Previous release** and **Next release** to change the featured release without changing Radio. **Details ↗** opens the release plan. Find both new singles in **Past** or **All releases** and open **Teaser Studio** to export a clip. Search expands to All releases when only another period matches.
+Gallery, List and Calendar share your catalog and filters. The period counts reflect your search, type and status filters. Search expands to All releases when only another period matches.
+
+In Gallery, select a thumbnail beneath the artwork to feature that release. Scroll the strip horizontally to see more. **Details ↗** and each thumbnail’s arrow open that release’s plan, checklist and editing tools. The featured action takes you to the checklist, date review or promo tools. Look in **Past** or **All releases** for Redline and After Hours.
+
+Use **Previous release** and **Next release**, swipe across the artwork or press ← and → with focus in the Gallery. Home and End select the first and last results. From a thumbnail, press Tab then Enter to open its details. The Gallery never advances automatically. Studio Radio keeps its own place.
 
 The header swatch offers Porcelain, Obsidian, Aurora, Opal, Black Cherry and Holographic. Porcelain opens on a first visit. Arrow keys move between swatches, Enter selects and Escape dismisses. Skip the entrance with a click, tap or Escape. The system reduced-motion setting suppresses the entrance and visualizer animation.
 

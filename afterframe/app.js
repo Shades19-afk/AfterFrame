@@ -142,6 +142,7 @@ function resetSamples(){
     pending.get(r)?.clear();
     for(const key of assetKeys(r))if(!retained.has(key))delFile(key);
   }
+  featuredId=null;
   period='upcoming';query='';typeFilter='All types';statusFilter='All statuses';view='desk';
   calendarDay='';calendarMonth=day().slice(0,7);
   render();$('.brand').focus();notify(anchorSaved?'Sample releases restored. Your own releases are unchanged.':'Sample releases restored, but their reset date could not be saved.');
@@ -371,7 +372,7 @@ function deskNav(upcoming){
   const release=own[0]||upcoming[0]||data[0];
   const songs=upcoming.filter(x=>x.type==='Song');
   const song=own.find(r=>r.type==='Song'&&checks(r).every(c=>c.ok))||own.find(r=>r.type==='Song')||songs.find(x=>checks(x).every(c=>c.ok))||songs[0]||data.find(x=>x.type==='Song');
-  const route=(r,which,label)=>r?`<button data-action="jump" data-value="${which}" data-id="${esc(r.id)}" title="${label} · ${esc(r.title)}">${label}</button>`:'';
+  const route=(r,which,label)=>r?`<button data-action="jump" data-value="${which}" data-default-id="${esc(r.id)}" data-id="${esc(r.id)}" title="${label} · ${esc(r.title)}">${label}</button>`:'';
   return `<nav class="top-actions" aria-label="Workspace">
     <button data-action="desk" ${view==='desk'?'aria-current="page"':''}>Release desk</button>
     ${route(release,'preflight','Checklist')}
@@ -381,6 +382,21 @@ function deskNav(upcoming){
   </nav>`;
 }
 
+// Keep the desk shortcuts aligned with the release the artist is working on.
+function syncDeskShortcuts(featured){
+  const canPromote=featured&&(featured.type==='Song'||checks(featured).every(c=>c.ok));
+  for(const button of $$('.top-actions [data-action=jump]')){
+    const checklist=button.dataset.value==='preflight';
+    const target=catalogView==='gallery'?featured:byId(button.dataset.defaultId);
+    button.hidden=!target||(!checklist&&target.type==='Film'&&!canPromote);
+    if(button.hidden)continue;
+    const label=checklist?'Checklist':target.type==='Song'?'Teaser Studio':'Promote';
+    button.dataset.id=target.id;
+    button.textContent=label;
+    button.title=label+' · '+target.title;
+    button.setAttribute('aria-label',button.title);
+  }
+}
 let featuredId;
 let catalogView='gallery',calendarMonth=day().slice(0,7),calendarDay='';
 function viewOptions(){
@@ -477,7 +493,7 @@ function render(){
   radio.sync();
   if(statusFilter==='Overdue'&&(!data.some(overdue)||period==='upcoming'))statusFilter='All statuses';
   const upcoming=data.filter(r=>!past(r)).sort(byDate);
-  const periods=[['upcoming','Upcoming',upcoming.length],['past','Past',data.length-upcoming.length],['all','All releases',data.length]];
+  const periods=[['upcoming','Upcoming'],['past','Past'],['all','All releases']];
   const menu=(id,options,chosen)=>`<select class="field" id="${id}-filter" aria-label="Filter by ${id}">${options.map(s=>`<option value="${s}" ${s===chosen?'selected':''}>${s==='Released'?'Published':s}</option>`).join('')}</select>`;
   app.innerHTML=`<header class="topbar"><div class="wrap">
     ${wordmark('desk')}${deskNav(upcoming)}${radio.mini()}
@@ -488,7 +504,7 @@ function render(){
     ${upcoming.length?spotlight(upcoming[0]):''}
     <section id="release-section" aria-label="Release catalog">
       <div class="filters">
-        <div class="seg" role="group" aria-label="Release period">${periods.map(([v,label,n])=>`<button data-action="period" data-value="${v}" aria-pressed="${period===v}" class="${period===v?'active':''}">${label} <span>${String(n).padStart(2,'0')}</span></button>`).join('')}</div>
+        <div class="seg" role="group" aria-label="Release period">${periods.map(([v,label])=>`<button data-action="period" data-value="${v}" aria-pressed="${period===v}" class="${period===v?'active':''}">${label} <span></span></button>`).join('')}</div>
         ${viewOptions()}
         <div class="filter-right">
           <label class="search">${icon('search',17)}<input id="query" aria-label="Search releases" placeholder="Search releases" value="${esc(query)}"><kbd>${navigator.platform.includes('Mac')?'⌘':'Ctrl'} K</kbd></label>
@@ -508,7 +524,14 @@ function render(){
 function renderRows(){
   const root=$('#release-rows');
   if(!root)return;
-  const rows=filtered();
+  const matches=filtered('all');
+  const upcoming=matches.filter(r=>!past(r));
+  const counts={upcoming:upcoming.length,past:matches.length-upcoming.length,all:matches.length};
+  for(const button of $$('.seg [data-action=period]')){
+    $('span',button).textContent=String(counts[button.dataset.value]).padStart(2,'0');
+  }
+  const rows=period==='all'?matches:period==='upcoming'?upcoming:
+    matches.filter(past).sort((a,b)=>byDate(b,a));
   const calendar=catalogView==='calendar';
   const gallery=catalogView==='gallery';
   $('.content').classList.toggle('calendar-view',calendar);
@@ -517,33 +540,111 @@ function renderRows(){
   if(calendar)renderCalendar(root,rows);
   else{
     $('#result-count').textContent=`${rows.length} ${rows.length===1?'release':'releases'}`;
-    const index=gallery?Math.max(0,rows.findIndex(r=>r.id===featuredId)):0;
-    if(!index)featuredId=null;
-    const ordered=index?[...rows.slice(index),...rows.slice(0,index)]:rows;
-    root.innerHTML=ordered.map((r,i)=>gallery?galleryWork(r,i,index,rows.length):releaseRow(r)).join('')||emptyCatalog();
+    if(gallery)renderGallery(root,rows);
+    else root.innerHTML=rows.map(releaseRow).join('')||emptyCatalog();
   }
+  syncDeskShortcuts(gallery?byId(featuredId):null);
   radio.refresh();
-  studioMotion.observePrints?.();
 }
 function titleWords(text){
   return text.trim().split(/\s+/).map(word=>`<span class="title-word">${esc(word)}</span>`).join(' ');
 }
-function browseRelease(step){
-  const rows=filtered();
-  if(rows.length<2)return;
+// The feature and strip share one ordered, filtered set. Only replace the
+// feature while browsing so the strip keeps its focus and scroll position.
+let galleryRows=[];
+const positionNumber=n=>String(n).padStart(2,'0');
+function renderGallery(root,rows){
+  galleryRows=rows;
   const index=Math.max(0,rows.findIndex(r=>r.id===featuredId));
-  const next=rows[(index+step+rows.length)%rows.length];
-  featuredId=next.id;
-  studioMotion.catalog(renderRows,true);
-  $('.edition [data-action=browse][data-value="'+step+'"]').focus({preventScroll:true});
-  $('#result-count').textContent=rows.length+' releases · Featured release · '+next.title;
+  featuredId=rows[index]?.id;
+  if(!rows.length){
+    root.innerHTML=emptyCatalog();
+    return;
+  }
+  root.innerHTML=`<section class="gallery-stage" aria-label="Featured release">
+    ${leadWork(rows[index],index,rows.length)}
+    <div class="release-strip" role="group" aria-label="Choose a featured release" aria-describedby="strip-help">
+      ${rows.map((r,i)=>releaseThumb(r,i,index)).join('')}
+    </div>
+    <span id="strip-help" class="sr-only">Use left and right arrows to select a release. Tab to open its details.</span>
+    <span class="sr-only" role="status" id="gallery-status"></span>
+  </section>`;
+  revealThumb($('.release-thumb[aria-current=true]',root),false);
+}
+function releaseThumb(r,i,index){
+  const src=coverSrc(r),id=esc(r.id),title=esc(r.title);
+  const active=i===index;
+  return `<div class="release-tile">
+    <button class="release-thumb" data-action="feature" data-id="${id}" aria-current="${active}"
+      tabindex="${active?0:-1}" aria-controls="featured-release" title="Feature ${title}">
+      <span class="sr-only">Feature ${i+1} of ${galleryRows.length}</span>
+      ${src?`<img alt="" src="${esc(src)}" loading="${active||i<4?'eager':'lazy'}">`:
+        `<span class="thumb-fallback">${icon(r.type==='Song'?'music':'film',26)}</span>`}
+      <span class="thumb-copy">
+        <b>${title}</b><small>${esc(r.artist||'Independent')}</small>
+        <span class="thumb-meta"><time datetime="${r.date}">${fmt(r.date)}</time>${tag(r)}</span>
+      </span>
+    </button>
+    <button class="thumb-open" data-action="open" data-id="${id}" tabindex="${active?0:-1}"
+      title="Open release details · ${title}" aria-label="Open release details for ${title}">${icon('arrow',18)}</button>
+  </div>`;
+}
+function revealThumb(button,smooth){
+  const strip=button.closest('.release-strip');
+  const rect=button.getBoundingClientRect(),area=strip.getBoundingClientRect();
+  const delta=rect.left-area.left-(area.width-rect.width)/2;
+  const behavior=smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant';
+  strip.scrollTo({left:strip.scrollLeft+delta,behavior});
+}
+window.addEventListener('resize',()=>{
+  const active=$('.release-thumb[aria-current=true]');
+  if(active)revealThumb(active,false);
+});
+function featureRelease(index,control,opening=false){
+  const stage=$('.gallery-stage');
+  const r=galleryRows[index];
+  if(!stage||!r)return;
+  const strip=$('.release-strip',stage);
+  const tile=strip.children[index],thumb=$('.release-thumb',tile);
+  const last=$('.release-thumb[aria-current=true]',strip);
+  if(last!==thumb){
+    const bounds=thumb.getBoundingClientRect(),area=strip.getBoundingClientRect();
+    const visible=bounds.left>=area.left-1&&bounds.right<=area.right+1;
+    const from=visible?studioMotion.artwork($('img',thumb)):null;
+    featuredId=r.id;
+    for(const item of [last,thumb]){
+      const active=item===thumb;
+      item.setAttribute('aria-current',String(active));
+      item.tabIndex=$('.thumb-open',item.parentElement).tabIndex=active?0:-1;
+    }
+    $('.edition',stage).outerHTML=leadWork(r,index,galleryRows.length);
+    $('#gallery-status').textContent=`${index+1} of ${galleryRows.length} · ${r.title} · ${timeToRelease(r)}`;
+    radio.refresh();
+    syncDeskShortcuts(r);
+    if(!opening)studioMotion.feature?.(from);
+  }
+  revealThumb(thumb,true);
+  if(control){
+    let target=$('.work-open',stage);
+    if(control.matches('.thumb-open'))target=$('.thumb-open',tile);
+    else if(control.matches('.release-thumb'))target=thumb;
+    else if(control.matches('[data-action=browse]'))target=$('.edition [data-value="'+control.dataset.value+'"]',stage);
+    target.focus({preventScroll:true});
+  }
+}
+function browseRelease(step,control){
+  const count=galleryRows.length;
+  if(count<2)return;
+  const index=galleryRows.findIndex(r=>r.id===featuredId);
+  featureRelease((index+step+count)%count,control);
 }
 function leadWork(r,index,total){
   const results=checks(r);
-  const action=nextAction(r);
+  const ready=results.every(c=>c.ok);
+  const action=!ready?'Complete checklist':overdue(r)?'Review date':'Create promo';
   const src=coverSrc(r),id=esc(r.id);
   const next=!index&&period==='upcoming'&&!query&&typeFilter==='All types'&&statusFilter==='All statuses';
-  return `<article class="work edition">
+  return `<article class="work edition" id="featured-release">
     <button class="work-open" data-action="open" data-id="${id}" title="Open release details · ${esc(r.title)}">
       <span class="sr-only">Open release details for</span>
       <span class="work-print">
@@ -560,34 +661,15 @@ function leadWork(r,index,total){
       <span class="edition-date mono"><time datetime="${r.date}">${fmt(r.date)}</time> · ${timeToRelease(r)}</span>
       <span class="edition-arrow">Details ${icon('arrow',20)}</span>
     </button>
-    ${total>1?`<div class="edition-browse" role="group" aria-label="Browse releases">
-      <button data-action="browse" data-value="-1" aria-label="Previous release" title="Previous release">${icon('chevron')}</button>
-      <span class="mono">${index+1} / ${total}</span>
-      <button data-action="browse" data-value="1" aria-label="Next release" title="Next release">${icon('chevron')}</button>
-    </div>`:''}
+    <div class="edition-browse" role="group" aria-label="Browse releases">
+      ${total>1?`<button data-action="browse" data-value="-1" aria-label="Previous release" title="Previous release">${icon('chevron')}</button>`:''}
+      <span class="mono">${positionNumber(index+1)} / ${positionNumber(total)}</span>
+      ${total>1?`<button data-action="browse" data-value="1" aria-label="Next release" title="Next release">${icon('chevron')}</button>`:''}
+    </div>
     <div class="edition-tools">
       ${r.type==='Song'&&r.media?radio.trackButton(r):''}
       ${btn(action,'inspect','arrow','inverse',`data-id="${id}"`)}
     </div>
-  </article>`;
-}
-function galleryWork(r,index,featured,total){
-  if(!index)return leadWork(r,featured,total);
-  const src=coverSrc(r),id=esc(r.id);
-  const count=checks(r).filter(check=>check.ok).length;
-  return `<article class="work">
-    <button class="work-open" data-action="open" data-id="${id}" title="Open release details · ${esc(r.title)}">
-      <span class="sr-only">Open release details for</span>
-      <span class="work-print">
-        ${src?`<img data-art="${id}" src="${esc(src)}" alt="" loading="${index<4?'eager':'lazy'}">`:
-          `<span class="work-type">${esc(r.title.slice(0,2))}</span>`}
-      </span>
-      <span class="work-meta mono"><span>${isSample(r)?'Sample':id} &nbsp;/&nbsp; ${r.type}</span><time datetime="${r.date}">${fmt(r.date)}</time></span>
-      <span class="work-name">${esc(r.title)}${icon('arrow',24)}</span>
-      <span class="work-by"><span>${esc(r.artist||'Independent')}</span>${tag(r)}</span>
-      <span class="work-checks mono">${count}/3 · ${timeToRelease(r)} · ${nextAction(r)}</span>
-    </button>
-    ${r.type==='Song'&&r.media?radio.trackButton(r):''}
   </article>`;
 }
 function releaseRow(r){
@@ -885,12 +967,13 @@ function showForm(r=null){
   if(oldMedia&&!confirm('Changing the release type will remove the current song or film from this release. Your original file will stay on your device. Continue?'))return;
   if(r.type!==type){pending.get(r)?.clear();r.media=null;r.released=false}
   Object.assign(r,values);
+  featuredId=r.id;
   if(persist()&&oldMedia?.key)delFile(oldMedia.key);
   if(period!=='all')period=past(r)?'past':'upcoming';
   if(statusFilter==='Overdue'&&!overdue(r))statusFilter='All statuses';
   if(catalogView==='calendar')focusMonth(r.date);
   const completed=!wasReady&&checks(r).every(c=>c.ok);
-  render();openRelease(r.id,tab==='overview'&&!completed?'overview':'preflight',completed);notify('Release updated.')}else{const id='AF-'+Math.random().toString(36).slice(2,8).toUpperCase();dismissWelcome();data.push({id,...values,cover:null,media:null,released:false,sample:false});persist();if(catalogView==='calendar')focusMonth(values.date);view='desk';period=past(byId(id))?'past':'upcoming';statusFilter='All statuses';typeFilter='All types';query='';render();openRelease(id,'preflight');notify('Release created. Start with your cover.')}});$('input[name=title]')?.focus()}
+  render();openRelease(r.id,tab==='overview'&&!completed?'overview':'preflight',completed);notify('Release updated.')}else{const id='AF-'+Math.random().toString(36).slice(2,8).toUpperCase();dismissWelcome();featuredId=id;data.push({id,...values,cover:null,media:null,released:false,sample:false});persist();if(catalogView==='calendar')focusMonth(values.date);view='desk';period=past(byId(id))?'past':'upcoming';statusFilter='All statuses';typeFilter='All types';query='';render();openRelease(id,'preflight');notify('Release created. Start with your cover.')}});$('input[name=title]')?.focus()}
 async function inspectFile(file,key,type){
   const kind=key==='cover'?'image':type==='Song'?'audio':'video';
   const formats={image:'JPG or PNG',audio:'WAV or MP3',video:'MP4 or WebM'}[kind];
@@ -1548,7 +1631,8 @@ async function hydrate(){
 }
 // Interaction layer — event delegation keeps render cycles deterministic.
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const action=b.dataset.action;const r=byId(selected);if(b.tagName==='BUTTON'&&b.closest('form')&&b.type==='submit'&&action!=='cancel-form')return;switch(action){
-    case'browse':browseRelease(Number(b.dataset.value));break;
+    case'feature':featureRelease(galleryRows.findIndex(item=>item.id===b.dataset.id),b);break;
+    case'browse':browseRelease(Number(b.dataset.value),b);break;
     case'layout':case'month':case'today':case'pick-day':case'all-days':studioMotion.catalog(()=>calendarAction(action,b),action==='layout');break;
     case'theme':openPalette(b);break;case'desk':case'guide':{
       view=action;
@@ -1561,16 +1645,20 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
       break;
     }
     case'dismiss':dismissWelcome();render();$('[data-action=new]').focus();break;
-    case'explore':dismissWelcome();render();$('.work-open[data-id="AF-001"]')?.focus({preventScroll:true});openRelease('AF-001','preflight');break;
+    case'explore':dismissWelcome();featuredId='AF-001';render();$('.work-open[data-id="AF-001"]')?.focus({preventScroll:true});openRelease('AF-001','preflight');break;
     case'overdue':period='past';statusFilter='Overdue';typeFilter='All types';query='';calendarDay='';
       if(catalogView==='calendar')focusMonth(filtered()[0]?.date||day());
       render();$('#status-filter').focus();notify('Overdue releases. Change the date or mark a release you already published.');break;
     case'focus-search':view='desk';render();$('#query').focus();$('#release-section').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});break;case'new':selected=null;showForm();break;case'period':setPeriod(b.dataset.value);
   studioMotion.catalog(renderRows,false);break;case'clear':calendarDay='';query='';statusFilter='All statuses';typeFilter='All types';period='all';render();$('#query').focus();break;case'jump':openRelease(b.dataset.id,b.dataset.value);break;case'inspect':{
     const item=byId(b.dataset.id);
-    if(item)openRelease(item.id,!checks(item).every(c=>c.ok)?'preflight':overdue(item)||item.type==='Film'?'overview':'teaser');
+    if(!item)break;
+    const review=overdue(item)||(b.closest('.hero')&&item.type==='Film');
+    openRelease(item.id,!checks(item).every(c=>c.ok)?'preflight':review?'overview':'teaser');
     break;
-  }case'open':openRelease(b.dataset.id);break;case'close':closeOverlay();break;case'tab':if(b.dataset.value===tab)break;tab=b.dataset.value;renderDrawer();break;case'next-check':{
+  }case'open':
+    if(b.matches('.thumb-open'))featureRelease(galleryRows.findIndex(item=>item.id===b.dataset.id),b,true);
+    openRelease(b.dataset.id);break;case'close':closeOverlay();break;case'tab':if(b.dataset.value===tab)break;tab=b.dataset.value;renderDrawer();break;case'next-check':{
     const i=checks(r).findIndex(c=>!c.ok);
     if(i===2){showForm(r);$('[name=credits]').focus();break}
     if(tab!=='preflight'){tab='preflight';renderDrawer()}
@@ -1601,7 +1689,6 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
 document.addEventListener('input',e=>{
   if(e.target.id==='query'){
     query=e.target.value;
-    featuredId=null;
     // Allow a desk search to find a published release from the initial Upcoming view.
     if(query.trim()){
       let matches=filtered();
@@ -1621,12 +1708,36 @@ document.addEventListener('change',e=>{
     if(statusFilter==='Overdue'&&period==='upcoming')$('.seg [data-value=past]').click();
     else renderRows()}if(e.target.id==='type-filter'){typeFilter=e.target.value;renderRows()}if(e.target.dataset.upload){const r=byId(selected);if(r){uploadFile(r,e.target.dataset.upload,e.target.files[0]);e.target.value=''}}});
 document.addEventListener('keydown',e=>{if($('#listening').open||palette.open||$('#art-editor')?.open)return;
+  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.target.closest('.gallery-stage')&&
+      ['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
+    e.preventDefault();
+    if(e.key==='Home'||e.key==='End')featureRelease(e.key==='Home'?0:galleryRows.length-1,e.target);
+    else browseRelease(e.key==='ArrowRight'?1:-1,e.target);
+    return;
+  }
   if(e.target.matches('[role=tab]')&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
     e.preventDefault();
     const tabs=$$('[role=tab]'),i=tabs.indexOf(e.target);
     tabs[e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length].click()
   }
   if(e.key==='Escape'&&overlay.innerHTML){if($('#release-form'))cancelForm();else closeOverlay()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!overlay.innerHTML){e.preventDefault();view='desk';render();$('#query').focus()}if(e.key==='Tab'&&overlay.innerHTML){const dialog=$('[role=dialog]');const focusables=$$('button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), video[controls], audio[controls], a[href], summary',dialog).filter(x=>x.offsetParent!==null);if(focusables.length){const first=focusables[0],last=focusables.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}});
+// Leave vertical page scrolling, pinch zoom and the strip's native pan alone.
+let galleryTouch;
+app.addEventListener('touchstart',event=>{
+  const target=event.target.closest('.edition .work-open');
+  galleryTouch=target&&event.touches.length===1?{target,start:event.touches[0]}:null;
+},{passive:true});
+app.addEventListener('touchcancel',()=>{galleryTouch=null});
+app.addEventListener('touchend',event=>{
+  const gesture=galleryTouch;
+  galleryTouch=null;
+  if(!gesture?.target.isConnected||galleryRows.length<2)return;
+  const end=event.changedTouches[0];
+  const dx=end.clientX-gesture.start.clientX,dy=end.clientY-gesture.start.clientY;
+  if(Math.abs(dx)<44||Math.abs(dx)<1.5*Math.abs(dy))return;
+  if(event.cancelable)event.preventDefault();
+  browseRelease(dx<0?1:-1);
+},{passive:false});
 let currentDay=day();
 function refreshDate(){
   if(currentDay===day())return;

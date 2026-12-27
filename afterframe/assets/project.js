@@ -142,7 +142,7 @@ const projectFiles=(()=>{
       written.length=0;
       dismissWelcome();
       period='all';statusFilter='All statuses';typeFilter='All types';query='';
-      view='desk';catalogView='gallery';calendarDay='';
+      view='desk';catalogView='gallery';calendarDay='';featuredId=r.id;
       render();openRelease(r.id);
       notify('Restored as a separate release. Existing projects are unchanged.');
     }catch{

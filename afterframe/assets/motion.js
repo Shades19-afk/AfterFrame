@@ -341,29 +341,20 @@ window.afterframeMotion = (() => {
     rise(lead.querySelector('.edition-tools'),delay+240);
     play(lead.querySelector('.scale-marks'),{transform:['rotate(-48deg)','none'],opacity:[0,1]},850,delay+90);
   }
-  // Leave the actual buttons in normal flow. Offscreen prints get a single
-  // reveal when they enter the viewport, including after filtering.
-  let observer;
-  function observePrints(){
-    if (plane && !plane.isConnected) resetDepth();
-    observer?.disconnect();
-    if(!enabled()||!window.IntersectionObserver)return;
-    observer??=new IntersectionObserver(entries=>{
-      for(const {target,isIntersecting} of entries){
-        if(!isIntersecting||!target.isConnected)continue;
-        observer.unobserve(target);
-        if(target.matches(':focus-within'))continue;
-        if (target.getBoundingClientRect().top < innerHeight-160) continue;
-        const print = target.querySelector('.work-print');
-        play(print, {clipPath:['inset(0 0 65% 0)','inset(0 0 0% 0)']}, 670);
-        type(target.querySelector('.work-name'), 105);
-      }
-    }, {rootMargin:'0px 0px -64px'});
-    // Preserve the strip already peeking above the fold. Live filtering
-    // never hides artwork that's in the reader's field of view.
-    for (const el of all('.work:not(.edition)')) {
-      observer.observe(el);
+  // Transfer only the chosen thumbnail. The strip stays mounted during a switch.
+  function feature(from){
+    resetDepth();
+    if(!enabled())return;
+    const lead=one('.edition');
+    const print=lead.querySelector('.work-print');
+    if(!carry(from,print.querySelector('img'),460)){
+      mask(print,0,410);
+      play(print,{transform:['scale(1.07)','none']},550);
     }
+    words(lead.querySelector('.work-name'),45);
+    rise(lead.querySelector('.edition-credit'),80);
+    rise(lead.querySelector('.edition-info'),105);
+    play(lead.querySelector('.scale-marks'),{transform:['rotate(-32deg)','none']},520);
   }
   // The spindle moves between the control rail and the player. Keep the
   // native dialog in charge of focus, Escape, and returning to the desk.
@@ -700,9 +691,9 @@ window.afterframeMotion = (() => {
   });
   document.addEventListener('pointerleave', releaseDepth);
   document.addEventListener('pointercancel', resetDepth);
-  document.addEventListener('scroll', () => {
+  document.addEventListener('scroll', event => {
     releaseDepth();
-    if (one('.art-transfer')) settle();
+    if (!event.target.matches?.('.release-strip') && one('.art-transfer')) settle();
   }, {capture:true, passive:true});
   document.addEventListener('click', settle, true);
   document.addEventListener('keydown', settle, true);
@@ -710,11 +701,11 @@ window.afterframeMotion = (() => {
   document.addEventListener('visibilitychange', stopMotion);
   window.addEventListener('blur', resetDepth);
   fine.addEventListener('change', resetDepth);
-  reduced.addEventListener('change', () => { stopMotion(); observePrints(); });
+  reduced.addEventListener('change', stopMotion);
   window.addEventListener('resize', stopMotion);
   try { opening(); } catch {
     delete root.dataset.opening;
     one('#opening')?.remove();
   }
-  return {entrance, artwork, deskArt, detailArt, detail, back, catalog, theme, listening, minimize, orbits, observePrints};
+  return {entrance, artwork, deskArt, detailArt, detail, back, catalog, theme, listening, minimize, orbits, feature};
 })();
