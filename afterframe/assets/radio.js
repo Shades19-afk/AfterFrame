@@ -135,7 +135,7 @@ function createStudioRadio(){
   async function play(){
     if(!current||blocked())return;
     const ticket=++intent;
-    const video=$('#teaser-video');
+    const video=$('#teaser-video,.file-preview');
     if(video&&!video.paused)video.pause();
     pendingPlay=true;
     message.textContent='';
@@ -161,7 +161,7 @@ function createStudioRadio(){
     }catch{
       if(ticket!==intent)return;
       unload();
-      message.textContent='Playback failed. Check the audio master in Preflight.';
+      message.textContent='Playback failed. Check the song file in the release checklist.';
       if(!room.open)notify(message.textContent);
       refresh();
     }
@@ -172,7 +172,7 @@ function createStudioRadio(){
         <span class="sr-only"></span>
         <span class="mono">${String(i+1).padStart(2,'0')}</span>
         <img alt="" loading="lazy" src="${esc(cover(r))}">
-        <span><b>${esc(r.title)}</b><small>${esc(r.artist||'Independent')}</small></span>
+        <span><b>${esc(r.title)}</b><small>${isSample(r)?'Sample · ':''}${esc(r.artist||'Independent')}</small></span>
         <span class="mono">${clock(r.media.duration||0)}</span>${toggle}
       </button>`).join('');
   }
@@ -210,7 +210,7 @@ function createStudioRadio(){
         heading.dataset.title=title;
         heading.innerHTML=titleWords(title);
       }
-      $('.performer',room).textContent=current?(current.artist||'Independent'):'Add a song master in Preflight to listen here.';
+      $('.performer',room).textContent=current?(isSample(current)?'Sample · ':'')+(current.artist||'Independent'):'Add audio to a song in the release checklist.';
       for(const button of $$('[data-radio=next],[data-radio=prev]'))button.disabled=tracks.length<2||blocked();
       seek.disabled=!current;
       position();
@@ -473,7 +473,7 @@ function createStudioRadio(){
   player.addEventListener('pause',refresh);
   player.addEventListener('playing',refresh);
   document.addEventListener('play',event=>{
-    if(event.target.id==='teaser-video')pause();
+    if(event.target.matches?.('#teaser-video,.file-preview'))pause();
   },true);
   room.addEventListener('close',refresh);
   motion.addEventListener('change',animate);

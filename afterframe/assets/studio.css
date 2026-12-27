@@ -428,3 +428,125 @@ html:has(#listening[open]) {overflow:hidden}
 @media(prefers-reduced-motion:reduce){
   .orbits .stylus {transition:none}
 }
+
+/* Artist guidance follows the desk grid and the selected atmosphere. */
+.welcome {
+  position:relative;display:grid;grid-template-columns:1fr auto;align-items:end;
+  gap:9px 28px;padding-bottom:18px;border-bottom:1px solid var(--rule)
+}
+.welcome .dismiss {position:absolute;right:0;top:-8px;border:0;width:44px;height:44px;color:var(--soft)}
+.welcome p {margin:11px 0 0;max-width:52ch;font-size:clamp(16px,1.3vw,20px);line-height:1.4;letter-spacing:-.02em}
+.welcome small,.plan-next span,#local-only {font-size:13px;line-height:1.45;color:var(--soft)}
+.welcome small {grid-column:1/-1}
+.welcome .actions,.deadline,.plan-next,.drop-target>div {display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.welcome .actions .btn,.plan-next .btn,.drop-target .btn,.drop-target .icon-btn,.fix-cover,.deadline .btn {min-height:44px}
+.deadline {margin:10px 0;justify-content:space-between;overflow-wrap:anywhere}
+.deadline strong {color:var(--alert)}
+.plan h3 {margin:10px 0 6px}
+.plan-next {margin-top:16px;gap:14px}
+.drawer-bottom {display:block}
+.drawer-bottom .wrap {min-height:0;padding-block:8px 0}
+#local-only {text-align:right;width:calc(100% - 2 * var(--gutter));max-width:1500px;margin:5px auto 0;padding-bottom:calc(7px + env(safe-area-inset-bottom))}
+.studio #local-only {color:#ced9d6}
+.drop-target {width:100%;min-width:0;display:grid;gap:8px;padding:14px;border:1px dashed var(--control);border-radius:4px}
+.drop-target small {display:block;margin:0;font-size:13px;line-height:1.45}
+.drop-target>div {gap:8px}
+.drop-target.dragging {outline:3px solid var(--focus);outline-offset:2px}
+.cover-panel .asset-actions {margin:17px 0}
+.cover-panel .sample {margin-bottom:4px}
+.summary-pane .drop-target {border-color:#909d99}
+.summary-pane .drop-target.dragging,.summary-pane .upload-label:focus-within {outline-color:var(--signal)}
+.summary-pane .btn:not(.primary),.summary-pane .icon-btn {min-height:44px;border-color:#95a29f}
+.summary-pane .icon-btn {width:44px}
+.check-title {flex-wrap:wrap;gap:4px 10px}
+.checking .asset-actions:after {content:none}
+.file-progress {font-size:14px;font-weight:650}
+.file-progress:empty {display:none}
+.file-preview {width:100%;max-height:210px;display:block;margin-top:12px}
+audio.file-preview {height:54px}
+.fix-cover {font-size:14px;color:var(--signal);text-decoration:underline;text-underline-offset:4px}
+.preflight-summary small {display:block;line-height:1.45}
+.inspections .check-row {padding-block:12px}
+.drawer-scroll :is(input,button,.drop-target) {scroll-margin-block:12px}
+.nudge {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
+.nudge button {border:1px solid #83918e;min-height:44px;border-radius:3px;color:#f7f6ee;font:500 14px var(--mono)}
+.nudge button:disabled {opacity:.6}
+.nudge button:enabled:hover {background:#354040}
+.nudge button:enabled:active {background:var(--peach);color:#141919}
+.teaser-controls h3 {font-size:clamp(31px,3.1vw,54px)}
+.teaser-controls .timeline {height:clamp(76px,11vh,130px)}
+.teaser-controls .edit-section {margin-top:16px;padding-top:14px}
+.teaser-controls .teaser-buttons .btn {min-height:46px;height:auto;white-space:normal}
+@media(pointer:coarse){.drop-hint {display:none}}
+@media(max-width:1000px){
+  .welcome {grid-template-columns:1fr}
+  .welcome p {max-width:60ch}
+  .welcome .actions {margin:4px 0}
+  .preflight>section {min-width:0}
+  .drop-target {padding:10px}
+}
+@media(max-width:690px){
+  .welcome {gap:9px;padding-bottom:10px}
+  .welcome p {font-size:15px;max-width:46ch;margin-top:7px}
+  .welcome .actions {display:grid;gap:7px;grid-template-columns:1fr 1fr}
+  .welcome .actions .btn {white-space:normal;padding:4px 8px;font-size:13px;line-height:1.25}
+  .welcome .actions svg {display:none}
+  .welcome small {font-size:12px}
+  .welcome .dismiss {top:-7px}
+  .intro:not(.welcome) h1 {font-size:clamp(23px,7vw,36px)}
+  .deadline {font-size:14px}
+  .drawer-bottom .wrap {gap:2px}
+  #local-only {font-size:12px;text-align:center}
+  .cover-panel .asset-actions {margin-bottom:10px}
+  .drop-target .btn {flex:1}
+  .drop-target .icon-btn {flex:none}
+  .teaser-controls .edit-section {margin-top:10px;padding-top:10px}
+  .nudge {gap:4px;margin-top:7px}
+  .nudge button {font-size:12px}
+  .teaser-controls .timeline {height:70px}
+  .studio .teaser-controls>p {display:block;font-size:14px;margin-bottom:12px}
+  .teaser-controls .kicker {display:block;margin-bottom:6px}
+}
+@media(max-width:385px){
+  .drawer-bottom .wrap .btn {font-size:12px;padding-inline:4px}
+  .drawer-bottom .wrap>div {gap:3px}
+  .intro:not(.welcome) .actions .btn {padding-inline:9px}
+  .cover-panel .upload-label {padding-inline:6px}
+  .drop-target .btn {font-size:13px;padding-inline:5px}
+}
+.preflight-summary {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin-bottom:14px;align-items:center}
+.preflight-summary .counter {grid-area:1/2/3/3;margin:0;gap:5px}
+.preflight-summary .counter strong {font-size:32px}
+.preflight-summary .counter svg {width:24px}
+.preflight-summary small {grid-column:1/-1}
+.preflight-summary h3 {margin:0}
+.summary-pane .drop-target {padding:10px}
+.summary-pane .drop-target small {margin:0}
+.inspections .check-row:has(.fix-cover) {padding-block:2px}
+.plan-next .btn {white-space:normal}
+.drop-target .icon-btn {min-width:44px}
+.drop-target .btn,.credit-line .btn {white-space:normal}
+.credit-line {align-items:flex-start;flex-wrap:wrap}
+.credit-line small {flex:1 1 110px}
+.credit-line .btn {flex:none}
+@media(max-width:1000px){
+  .preflight-summary .counter svg {display:none}
+  .preflight-summary .counter strong {font-size:26px}
+}
+@media(max-width:690px){
+  .detail-title .release-id {display:none}
+  .form-grid input,.form-grid select,.form-grid textarea {font-size:16px;min-height:44px}
+  .modal .form-actions {flex-wrap:wrap}
+  .search input {min-height:44px}
+  .drop-target .btn.upload-label {min-height:46px}
+  .teaser-studio.playing .teaser-controls>:not(:last-child) {display:none}
+  .teaser-studio.playing .edit-section:last-child {padding:0;margin:0;border:0}
+}
+@media(max-width:385px){
+  .form-grid label {grid-column:1/-1}
+  .credit-line .btn {padding-inline:8px}
+  .preflight-summary .counter {grid-area:1/2}
+  .preflight-summary h3 {grid-column:1/-1}
+}
+.drawer-bottom:not(:has(#local-only)) .wrap {padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+.drawer-bottom .btn {min-height:44px}

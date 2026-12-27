@@ -64,6 +64,30 @@ let view='desk',period='upcoming',statusFilter='All statuses',typeFilter='All ty
 function isSample(r){
   return r.sample===true&&Object.hasOwn(sampleOffsets,r.id);
 }
+const welcomeKey='afterframe.welcomeDismissed';
+let welcome=!data.some(r=>!isSample(r));
+try{welcome=welcome&&!localStorage.getItem(welcomeKey)}catch{}
+function dismissWelcome(){
+  welcome=false;
+  try{localStorage.setItem(welcomeKey,'1')}catch{}
+}
+function deskIntro(){
+  const sample=byId('AF-001');
+  const intro=welcome&&sample&&isSample(sample);
+  return `<div class="intro ${intro?'welcome':''}">
+    <div>
+      <div class="mono muted">${intro?'Welcome to Afterframe':'Your workspace'}</div>
+      <h1>Release desk<span>.</span></h1>
+      ${intro?`<p>Plan your song or film, check your files and make a 15-second song promo.</p>`:''}
+    </div>
+    <div class="actions">
+      ${btn(intro?'Add my first release':'New release','new','plus','primary')}
+      ${intro?btn('Explore a sample release','explore','arrow','','data-id="AF-001"'):''}
+    </div>
+    ${intro?`<small>Try a fictional sample or start your own. Files stay in this browser. Keep your originals.</small>
+      <button class="icon-btn dismiss" data-action="dismiss" aria-label="Dismiss introduction" title="Dismiss introduction">${icon('close')}</button>`:''}
+  </div>`;
+}
 function resetSamples(){
   if(!confirm('Restore the five sample releases relative to today and their original files? This replaces edits and uploads on sample releases only. Releases you created and their files will be kept.'))return;
   try{
@@ -114,7 +138,7 @@ function persist(){
   }catch{storageError=true;return false}
 }
 function notify(msg){
-  toastNode.dataset.transient=String(msg.startsWith('Checks updated.')||msg==='Release updated.'||msg==='Release created. Add your assets to begin.');if(storageError)msg+=" Changes are session only. Local records could not be read or saved.";clearTimeout(toastTimer);toastNode.innerHTML=`<div class="toast">${esc(msg)}</div>`;toastTimer=setTimeout(()=>toastNode.innerHTML='',4000)}
+  toastNode.dataset.transient=String(msg.startsWith('Checks updated.')||msg==='Release updated.'||msg==='Release created. Start with your cover.');if(storageError)msg+=" Changes are session only. Local records could not be read or saved.";clearTimeout(toastTimer);toastNode.innerHTML=`<div class="toast">${esc(msg)}</div>`;toastTimer=setTimeout(()=>toastNode.innerHTML='',4000)}
 function coverSrc(r){return r.cover?.key&&urls.get(r.cover.key)||r.cover?.src||r.art||''}
 // Sample the local cover once per source. Prefer coloured midtones over
 // borders, highlights and type. Only the surrounding paper receives the tint.
@@ -151,30 +175,48 @@ document.addEventListener('load',event=>{
 },true);
 function checks(r){const c=r.cover,m=r.media, song=r.type==='Song';return [
 {title:'Cover artwork',ok:!!c&&(song?c.width===c.height&&c.width>=1000:c.width/c.height>=1.6&&c.width>=1000&&c.height>=560),detail:c?`${c.width} × ${c.height} px · ${song?'square, at least 1,000 px':'landscape, at least 1,000 × 560 px and 1.6∶1'}`:`Upload ${song?'square cover art (1,000 px minimum)':'landscape artwork (1,000 × 560 px minimum, ratio ≥ 1.6)'}.`},
-{title:song?'Audio master':'Video master',ok:!!m&&Number.isFinite(m.duration)&&(song?m.mime?.startsWith('audio/')&&m.duration>=15:m.mime?.startsWith('video/')&&m.duration>0&&m.width>=640),detail:m?`${preciseSec(Math.floor((m.duration||0)*10)/10)} duration${m.width?` · ${m.width} × ${m.height} px`:''} · ${song?'minimum 15 seconds':'minimum 640 px width'}`:`Upload a readable ${song?'audio':'video'} file.`},
-{title:'Production credits',ok:!!r.credits?.trim(),detail:r.credits?.trim()?'Credits entered by the producer.':'Add at least one production credit.'}
+{title:song?'Finished song':'Finished film',ok:!!m&&Number.isFinite(m.duration)&&(song?m.mime?.startsWith('audio/')&&m.duration>=15:m.mime?.startsWith('video/')&&m.duration>0&&m.width>=640),detail:m?`${preciseSec(Math.floor((m.duration||0)*10)/10)} duration${m.width?` · ${m.width} × ${m.height} px`:''} · ${song?'minimum 15 seconds':'minimum 640 px width'}`:`Upload a readable ${song?'audio':'video'} file.`},
+{title:'Credits',ok:!!r.credits?.trim(),detail:r.credits?.trim()?'Credits added.':'Add a name and role, even if you worked alone.'}
 ]}
 function state(r){if(r.released)return 'Released';const c=checks(r);if(c.every(x=>x.ok))return 'Ready';return !r.cover&&!r.media&&!r.credits?.trim()?'Draft':'Needs checks'}
+const overdue=r=>!r.released&&r.date<day();
+function deadlineNotice(){
+  const late=data.filter(overdue).sort((a,b)=>Number(isSample(a))-Number(isSample(b))||byDate(a,b));
+  if(!late.length)return '';
+  const r=late[0];
+  return `<div class="deadline">
+    <span><strong>${late.length} overdue</strong> · ${isSample(r)?'Sample · ':''}${esc(r.title)}${late.length>1?' and '+(late.length-1)+' more':''} · Still unpublished</span>
+    ${btn('Review overdue','overdue','arrow')}
+  </div>`;
+}
+function nextAction(r){
+  const i=checks(r).findIndex(c=>!c.ok);
+  if(i===0)return r.cover?'Fix cover':'Add cover';
+  if(i===1)return r.type==='Song'?'Choose audio':'Choose video';
+  if(i===2)return 'Add credits';
+  if(overdue(r))return 'Review date';
+  return r.type==='Song'?'Create promo':'Review release';
+}
 function past(r){return r.released||r.date<day()}
 function tag(r){
   const s=state(r);
   const tone={'Needs checks':'bad',Ready:'good',Draft:'wait',Released:'neutral'}[s];
-  return `<span class="tag ${tone}">${s}</span>`;
+  return `<span class="tag ${tone}">${s==='Released'?'Published':s}</span>`;
 }
 function timeToRelease(r){
   const days=(Date.parse(r.date)-Date.parse(day()))/86400000;
-  if(r.released)return 'Released';
+  if(r.released)return 'Published';
   if(days<0)return 'Overdue';
   return days===0?'Today':days===1?'Tomorrow':`In ${days} days`;
 }
 function instruction(r,index){
   if(index===0)return r.type==='Song'?'Use square artwork at least 1,000 px wide.':'Use landscape artwork at least 1,000 × 560 px with a ratio of 1.6 or wider.';
   if(index===1)return r.type==='Song'?'Upload at least 15 seconds of audio.':'Upload a readable video at least 640 px wide.';
-  return 'Add a production credit.';
+  return 'Add a name and role.';
 }
 
 const byId=id=>data.find(x=>x.id===id);
-function filtered(){return data.filter(r=>(period==='all'||(period==='past'?past(r):!past(r)))&&(statusFilter==='All statuses'||state(r)===statusFilter)&&(typeFilter==='All types'||r.type===typeFilter)&&`${r.title} ${r.artist} ${r.id}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>period==='past'?b.date.localeCompare(a.date):a.date.localeCompare(b.date))}
+function filtered(){return data.filter(r=>(period==='all'||(period==='past'?past(r):!past(r)))&&(statusFilter==='All statuses'||(statusFilter==='Overdue'?overdue(r):state(r)===statusFilter))&&(typeFilter==='All types'||r.type===typeFilter)&&`${r.title} ${r.artist} ${r.id}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>period==='past'?b.date.localeCompare(a.date):a.date.localeCompare(b.date))}
 function btn(label,action,i,cls='',extra=''){return `<button class="btn ${cls}" data-action="${action}" ${extra}>${i?icon(i,15):''}${label}</button>`}
 function byDate(a,b){return a.date.localeCompare(b.date)}
 function spotlight(r){
@@ -182,12 +224,12 @@ function spotlight(r){
   const issue=results.findIndex(c=>!c.ok),src=coverSrc(r);
   const days=Math.round((Date.parse(r.date)-Date.parse(day()))/86400000);
   const problem=issue===0&&r.cover?`${r.type==='Song'?'Square':'Landscape'} artwork required. Detected ${r.cover.width} × ${r.cover.height} px.`:
-    issue>=0?instruction(r,issue):'Artwork, master and credits verified.';
-  const label=['Resolve artwork','Check master','Add credits'][issue]||'Review release';
+    issue>=0?instruction(r,issue):'Cover, finished file and credits checked.';
+  const label=nextAction(r);
   return `<article class="hero">
     <div class="hero-visual">${src?`<img class="hero-art" data-art="${esc(r.id)}" alt="" src="${esc(src)}">`:`<div class="hero-art placeholder">${icon(r.type==='Song'?'music':'film',36)}</div>`}
     </div><div class="hero-copy">
-      <div class="mono kicker">Next release / ${esc(r.id)}</div>
+      <div class="mono kicker">${isSample(r)?'Sample':'Next release'} / ${esc(r.id)}</div>
       <h2>${esc(r.title)}</h2>
       ${tag(r)}
       <p>${problem}</p>
@@ -268,13 +310,14 @@ function wordmark(action){
   return `<button class="brand" data-action="${action}" aria-label="Afterframe release desk"><img src="assets/favicon.svg" alt="">AFTERFRAME<span>.</span></button>`;
 }
 function deskNav(upcoming){
-  const release=upcoming[0]||data[0];
+  const own=data.filter(r=>!isSample(r)&&!r.released).sort(byDate);
+  const release=own[0]||upcoming[0]||data[0];
   const songs=upcoming.filter(x=>x.type==='Song');
-  const song=songs.find(x=>checks(x).every(c=>c.ok))||songs[0]||data.find(x=>x.type==='Song');
+  const song=own.find(r=>r.type==='Song'&&checks(r).every(c=>c.ok))||own.find(r=>r.type==='Song')||songs.find(x=>checks(x).every(c=>c.ok))||songs[0]||data.find(x=>x.type==='Song');
   const route=(r,which,label)=>r?`<button data-action="jump" data-value="${which}" data-id="${esc(r.id)}" title="${label} · ${esc(r.title)}">${label}</button>`:'';
   return `<nav class="top-actions" aria-label="Workspace">
     <button data-action="desk" ${view==='desk'?'aria-current="page"':''}>Release desk</button>
-    ${route(release,'preflight','Preflight')}
+    ${route(release,'preflight','Checklist')}
     ${route(song,'teaser','Teaser Studio')}
     ${themeButton()}
     <button class="help" data-action="guide" aria-label="How it works" title="How it works">${icon('help',18)}</button>
@@ -305,7 +348,7 @@ function calendarEntry(r){
   const status=state(r),late=!r.released&&r.date<day();
   return `<button class="calendar-entry" data-action="open" data-id="${esc(r.id)}" title="${esc(r.title)} · ${status}">
     ${src?`<img alt="" data-art="${esc(r.id)}" src="${esc(src)}">`:icon(r.type==='Song'?'music':'film',16)}
-    <span><b>${esc(r.title)}</b>${tag(r)}${late?'<small class="late">Overdue</small>':''}<span class="sr-only"> ${fmt(r.date)}, ${esc(r.type)}</span></span>
+    <span><b>${isSample(r)?'Sample · ':''}${esc(r.title)}</b>${tag(r)}${late?'<small class="late">Overdue</small>':''}<span class="sr-only"> ${fmt(r.date)}, ${esc(r.type)}</span></span>
   </button>`;
 }
 function renderCalendar(root,rows){
@@ -374,16 +417,16 @@ function calendarAction(action,button){
 }
 function render(){
   radio.sync();
+  if(statusFilter==='Overdue'&&(!data.some(overdue)||period==='upcoming'))statusFilter='All statuses';
   const upcoming=data.filter(r=>!past(r)).sort(byDate);
   const periods=[['upcoming','Upcoming',upcoming.length],['past','Past',data.length-upcoming.length],['all','All releases',data.length]];
-  const menu=(id,options,chosen)=>`<select class="field" id="${id}-filter" aria-label="Filter by ${id}">${options.map(s=>`<option ${s===chosen?'selected':''}>${s}</option>`).join('')}</select>`;
+  const menu=(id,options,chosen)=>`<select class="field" id="${id}-filter" aria-label="Filter by ${id}">${options.map(s=>`<option value="${s}" ${s===chosen?'selected':''}>${s==='Released'?'Published':s}</option>`).join('')}</select>`;
   app.innerHTML=`<header class="topbar"><div class="wrap">
     ${wordmark('desk')}${deskNav(upcoming)}${radio.mini()}
   </div></header>
   <main class="wrap content">${view==='desk'?`
-    <div class="intro"><div><div class="mono muted">Nacre Studio<span> / Release catalog</span></div><h1>Release desk<span>.</span></h1></div>
-      <div class="actions">${btn('New release','new','plus','primary')}</div>
-    </div>
+    ${deskIntro()}
+    ${deadlineNotice()}
     ${upcoming.length?spotlight(upcoming[0]):''}
     <section id="release-section" aria-label="Release catalog">
       <div class="filters">
@@ -392,11 +435,11 @@ function render(){
         <div class="filter-right">
           <label class="search">${icon('search',17)}<input id="query" aria-label="Search releases" placeholder="Search releases" value="${esc(query)}"><kbd>${navigator.platform.includes('Mac')?'⌘':'Ctrl'} K</kbd></label>
           ${menu('type',['All types','Song','Film'],typeFilter)}
-          ${menu('status',['All statuses','Draft','Needs checks','Ready','Released'],statusFilter)}
+          ${menu('status',['All statuses','Draft','Needs checks','Ready','Released',...(data.some(overdue)?['Overdue']:[])],statusFilter)}
         </div>
       </div>
       <div class="release-table">
-        <div class="table-head mono"><span>Release</span><span>Type</span><span>Release date</span><span>Preflight</span><span>Status</span><span></span></div>
+        <div class="table-head mono"><span>Release</span><span>Type</span><span>Release date</span><span>Checklist</span><span>Status</span><span></span></div>
         <div id="release-rows"></div>
       </div>
       <footer class="foot mono"><span id="result-count" aria-live="polite"></span><span>${storageError?'Session only':'Saved on this device'}</span></footer>
@@ -425,8 +468,8 @@ function titleWords(text){
   return text.trim().split(/\s+/).map(word=>`<span class="title-word">${esc(word)}</span>`).join(' ');
 }
 function leadWork(r){
-  const results=checks(r),issue=results.findIndex(c=>!c.ok);
-  const action=['Resolve artwork','Check master','Add credits'][issue]||'Review release';
+  const results=checks(r);
+  const action=nextAction(r);
   const src=coverSrc(r),id=esc(r.id);
   const next=period==='upcoming'&&!query&&typeFilter==='All types'&&statusFilter==='All statuses';
   return `<article class="work edition">
@@ -437,7 +480,7 @@ function leadWork(r){
         ${studioMotion.orbits?.()||''}
       </span>
       <span class="edition-copy">
-        <span class="edition-index mono">${next?'Next release':r.type} &nbsp;/&nbsp; ${id}</span>
+        <span class="edition-index mono">${isSample(r)?'Sample':next?'Next release':r.type} &nbsp;/&nbsp; ${id}</span>
         <span class="work-name" data-length="${r.title.length>40?'long':r.title.length>24?'medium':'short'}">${titleWords(r.title)}</span>
         <span class="edition-credit">${esc(r.artist||'Independent')} <span>/</span> ${r.type}</span>
         <span class="edition-info">${tag(r)}<span class="mono">${results.filter(c=>c.ok).length}/3 checks</span></span>
@@ -461,10 +504,10 @@ function galleryWork(r,index){
         ${src?`<img data-art="${id}" src="${esc(src)}" alt="" loading="${index<4?'eager':'lazy'}">`:
           `<span class="work-type">${esc(r.title.slice(0,2))}</span>`}
       </span>
-      <span class="work-meta mono"><span>${id} &nbsp;/&nbsp; ${r.type}</span><time datetime="${r.date}">${fmt(r.date)}</time></span>
+      <span class="work-meta mono"><span>${isSample(r)?'Sample':id} &nbsp;/&nbsp; ${r.type}</span><time datetime="${r.date}">${fmt(r.date)}</time></span>
       <span class="work-name">${esc(r.title)}${icon('arrow',24)}</span>
       <span class="work-by"><span>${esc(r.artist||'Independent')}</span>${tag(r)}</span>
-      <span class="work-checks mono">${count}/3 checks &nbsp;·&nbsp; ${timeToRelease(r)}</span>
+      <span class="work-checks mono">${count}/3 · ${timeToRelease(r)} · ${nextAction(r)}</span>
     </button>
     ${r.type==='Song'&&r.media?radio.trackButton(r):''}
   </article>`;
@@ -475,7 +518,7 @@ function releaseRow(r){
     return `<button class="release-row" data-action="open" data-id="${esc(r.id)}">
       <span class="release-name">
         ${src?`<img class="thumb" data-art="${esc(r.id)}" src="${esc(src)}" alt="" loading="lazy">`:`<span class="thumb placeholder">${icon(r.type==='Song'?'music':'film',24)}</span>`}
-        <span><b>${esc(r.title)}</b><small>${esc(r.artist||'Independent')}</small></span>
+        <span><b>${esc(r.title)}</b><small>${isSample(r)?'Sample · ':''}${esc(r.artist||'Independent')}</small></span>
       </span>
       <span class="type-cell">${icon(r.type==='Song'?'music':'film',16)} ${esc(r.type)}</span>
       <span class="date-cell">${fmt(r.date)}${!r.released?`<small class="${when==='Overdue'?'late':''}">${when}</small>`:''}</span>
@@ -484,8 +527,17 @@ function releaseRow(r){
 }
 function emptyCatalog(){return `<div class="empty"><h3>${!data.length?'No releases yet':'No matching releases'}</h3><p>${!data.length?'Create a release to start checking your assets.':'Try another search or view the entire catalog.'}</p>${data.length?btn('Clear filters','clear','refresh'):btn('New release','new','plus','primary')}</div>`;
 }
-function guideHTML(){return `<div class="intro"><div><div class="mono muted">Studio handbook</div><h1>Track. Validate. Launch.</h1><p>Three steps. No account, no upload to a server.</p></div><div class="actions">${btn('New release','new','plus','primary')}</div></div><div class="guide"><div class="panel"><h3>01 / Track your slate</h3><p>Upcoming shows unreleased projects dated today or later. Past includes released and overdue items. Filter by status, type or title, and edit your releases whenever needed.</p></div><div class="panel"><h3>02 / Run preflight</h3><p>AFTERFRAME reads the dimensions and duration of local media. Our intentionally simple studio rules require square artwork at least 1,000 px for songs, landscape artwork at least 1,000 × 560 px (ratio ≥ 1.6) for films, audio of at least 15 seconds or readable video at least 640 px wide, and producer-entered credits. Ready means these three checks passed, not platform approval or rights clearance.</p></div><div class="panel"><h3>03 / Cut a teaser</h3><p>For a ready song, choose any 15-second excerpt. The app combines cover art, live waveform, title and date into a vertical video. Preview before export. Recording happens in real time in a supported desktop browser; the file format is chosen by browser capabilities.</p></div><div class="panel"><h3>Storage & demo</h3><p>Release metadata is saved in localStorage and uploaded files in IndexedDB when available. Browser storage can be cleared or run out of space. Keep your original assets. Sample artwork and audio are included locally; demo records are fictional.</p><p>For the guided demo: open Residual Frequencies, use the supplied square artwork to fix its preflight blocker, then cut a teaser.</p><button class="btn danger" style="margin-top:13px" data-action="reset">Reset sample releases</button></div></div>`}
-const reduceMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+function guideHTML(){
+  return `<div class="intro"><div><div class="mono muted">How it works</div><h1>From plan to promo.</h1></div>
+    <div class="actions">${btn('New release','new','plus','primary')}</div></div>
+    <div class="guide">
+      <div class="panel"><h3>01 / Plan your release</h3><p>Start with a title and a date. You can change either later. Past includes published releases and overdue plans. Marking a release as published only updates this desk. You distribute it yourself.</p></div>
+      <div class="panel"><h3>02 / Get release-ready</h3><p>Open the release checklist. Add a square cover and at least 15 seconds of audio for a song, or wide artwork and a video for a film. Credit everyone involved, including yourself. Ready means the three local checks passed. Platforms have their own rules and you’re responsible for permissions.</p></div>
+      <div class="panel"><h3>03 / Promote your release</h3><p>For a ready song, choose 15 seconds in Teaser Studio, preview the vertical video and export it. Keep this tab visible until the download button appears. For a film, share your own trailer separately.</p></div>
+      <div class="panel"><h3>Privacy and samples</h3><p>Your details and files stay in this browser on this device. Clearing site data or using private browsing can erase them. Keep your originals. The fictional Nacre Studio releases are for practice. Try the sample cover on Residual Frequencies.</p>
+        <button class="btn danger" style="margin-top:13px" data-action="reset">Reset sample releases</button></div>
+    </div>`;
+}
 function openRelease(id,which='overview',celebrate=false){
   if(!byId(id))return;
   selected=id;tab=which;
@@ -493,7 +545,11 @@ function openRelease(id,which='overview',celebrate=false){
   renderDrawer(celebrate);
   document.body.style.overflow='hidden';
   app.inert=true;
-  if(!celebrate)$('.drawer-top .brand')?.focus({preventScroll:true});
+}
+function releaseAction(r){
+  if(r.released)return btn('Undo published','unrelease','refresh');
+  if(state(r)==='Ready')return btn('Mark published','release','check','primary','aria-describedby="local-only"');
+  return btn(nextAction(r),'next-check','arrow','primary');
 }
 function renderDrawer(celebrate=false){
   // A live message occupies its own row above the actions instead of covering them.
@@ -508,55 +564,78 @@ function renderDrawer(celebrate=false){
   if(!r)return;
   const n=checks(r).filter(c=>c.ok).length;
   const studio=tab==='teaser'&&n===3;
-  const links=[['overview','Overview'],['preflight','Preflight']];
+  const links=[['overview','Plan'],['preflight','Checklist']];
   if(r.type==='Song')links.push(['teaser','Teaser Studio']);
   const src=coverSrc(r);
   overlay.innerHTML=`<aside class="drawer ${studio?'studio':''} ${celebrate?'celebrate':''}" role="dialog" aria-modal="true" aria-label="${esc(r.title)} release details">
     <div class="drawer-top"><div class="wrap">
       ${wordmark('close')}
       <div class="tabs" role="tablist" aria-label="Release sections">
-        ${links.map(([v,l])=>`<button role="tab" aria-controls="detail-body" tabindex="${tab===v?0:-1}" aria-selected="${tab===v}" data-action="tab" data-value="${v}">${l}</button>`).join('')}
+        ${links.map(([v,l])=>`<button role="tab" id="stage-${v}" aria-label="${v==='overview'?'Plan your release':v==='preflight'?'Release checklist · Get release-ready':'Teaser Studio · Promote your release'}" aria-controls="detail-body" tabindex="${tab===v?0:-1}" aria-selected="${tab===v}" data-action="tab" data-value="${v}">${l}</button>`).join('')}
       </div>
       ${studio?'':themeButton()}
       ${radio.mini()}
     </div></div>
     <div class="drawer-scroll"><div class="wrap">
       <div class="detail-title">
-        <div><div class="mono muted">Release desk / ${esc(r.id)}</div>
-        <h2>${titleWords(r.title)}</h2><p>${esc(r.artist||'Independent')} · ${r.type} · ${fmt(r.date,{day:'numeric',month:'long',year:'numeric'})}</p></div>
+        <div><div class="mono muted">${isSample(r)?'Sample release':'Your release'} <span class="release-id">/ ${esc(r.id)}</span></div>
+        <h2>${titleWords(r.title)}</h2><p>${esc(r.artist||'Independent')} · ${r.type} · ${fmt(r.date,{day:'numeric',month:'long',year:'numeric'})}${overdue(r)?' · Overdue, still unpublished':''}</p></div>
         ${tag(r)}${btn('Back','close','arrow','back')}
       </div>
-      <div id="detail-body" role="tabpanel" aria-label="${tab}">
+      <div id="detail-body" role="tabpanel" aria-labelledby="stage-${tab}">
         ${tab==='overview'?`<div class="overview-layout">${src?`<img class="overview-art" src="${esc(src)}" alt="">`:''}<section>${overviewHTML(r)}</section></div>`:tab==='preflight'?preflightHTML(r):teaserHTML(r)}
       </div>
     </div></div>
     <div class="drawer-bottom"><div class="wrap">
       ${studio?btn('Release desk','close','arrow','back'):btn('Delete','delete','trash','danger')}
-      <div>${btn('Edit details','edit','edit')}${r.released?btn('Unmark released','unrelease','refresh'):btn('Mark released','release','check','primary',state(r)!=='Ready'?'disabled title="Complete preflight first"':'')}</div>
-    </div></div>
+      <div>${btn(overdue(r)?'Edit date':'Edit details','edit','edit')}${releaseAction(r)}</div>
+    </div>${r.released||n===3?'<p id="local-only">Tracking only · Nothing is posted or distributed.</p>':''}</div>
   </aside>`;
   $('.drawer-bottom').before(toastNode);
   radio.refresh();
   const activeTab=$('[role=tab][aria-selected=true]');
   if(previousTab===tab&&!celebrate)$('.drawer-scroll').scrollTop=scroll;
-  if(celebrate&&matchMedia('(max-width:690px)').matches){
-    $('.summary-pane')?.scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'});
-  }
-  const target=celebrate&&r.type==='Song'?$('.launch'):restore?$('#overlay [data-upload="'+restore+'"]'):null;
+  const target=celebrate?(r.type==='Song'?$('.launch'):$('.summary-pane')):restore?$('#overlay [data-upload="'+restore+'"]'):null;
   (target||activeTab).focus({preventScroll:!!target||celebrate});
-  if(celebrate&&target&&innerWidth>690)target.scrollIntoView({block:'nearest'});
+  if(target)target.scrollIntoView({block:celebrate&&r.type==='Film'?'start':'nearest'});
   studioMotion.detail(from,previousTab!==tab,celebrate);
   syncPending(r);
   if(tab==='teaser')initTeaser(r)
 }
-function overviewHTML(r){return `<div class="detail-grid block"><div class="panel"><div class="mono muted">Release date</div><p><strong>${fmt(r.date)}</strong></p></div><div class="panel"><div class="mono muted">Readiness</div><p><strong>${checks(r).filter(x=>x.ok).length} of 3 checks</strong></p></div></div><div class="panel block"><h3>Release notes</h3><p class="small" style="white-space:pre-wrap">${esc(r.notes||'No release notes yet.')}</p></div><div class="panel block"><h3>Production credits</h3><p class="small" style="white-space:pre-wrap">${esc(r.credits||'No credits entered yet.')}</p></div><div class="panel block"><div class="section-head"><div><h3>Before it goes live</h3><p>Three checks decide readiness.</p></div></div>${checkList(r)}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${btn('Run preflight','tab','arrow','primary','data-value="preflight"')}${r.type==='Song'?btn('Teaser Studio','tab','spark','','data-value="teaser"'):''}</div></div>`}
+function overviewHTML(r){
+  const n=checks(r).filter(c=>c.ok).length;
+  return `<div class="panel block plan">
+    <div class="mono muted">01 / Plan your release</div>
+    <h3>${overdue(r)?'Your date has passed.':r.released?'Marked as published.':fmt(r.date)}</h3>
+    <p>${overdue(r)?'Edit your date, or mark this release as published if you already shared it.':r.released?'This is your own record of publication.':'Check your date, notes and collaborators. You can edit these details anytime.'}</p>
+    <div class="plan-next">${n===3&&r.type==='Song'?btn('Create a promo video','tab','arrow','primary','data-value="teaser"'):btn(n===3?'Review checklist':'Continue to checklist','tab','arrow','primary','data-value="preflight"')}
+      <span>${n} of 3 checks complete</span></div></div>
+    <div class="panel block"><h3>Release notes</h3><p class="small" style="white-space:pre-wrap">${esc(r.notes||'No notes yet.')}</p></div>
+    <div class="panel block"><h3>Who worked on this release?</h3><p class="small" style="white-space:pre-wrap">${esc(r.credits||'No credits yet.')}</p></div>
+    <div class="panel block"><h3>Release checklist</h3>${checkList(r)}</div>`;
+}
 function checkList(r){return checks(r).map(c=>`<div class="check-row"><span class="${c.ok?'pass':'fail'}">${icon(c.ok?'checkcircle':'alert',19)}</span><div class="grow"><b>${esc(c.title)}</b><small>${esc(c.detail)}</small></div><span class="mono ${c.ok?'pass':'fail'}">${c.ok?'Pass':'Fix'}</span></div>`).join('')}
 function fileButtons(r,key){
   const cover=key==='cover',a=r[key],kind=cover?'image':r.type==='Song'?'audio':'video';
-  const action=a?'Replace':'Upload';
-  return `<label class="btn upload-label ${cover?'primary':''}">${icon('upload',15)} ${action}${cover?' artwork':''}
-    <input type="file" data-upload="${key}" accept="${kind}/*" aria-label="${action} ${cover?'artwork':kind+' master'}">
-  </label>${a?`<button class="icon-btn" data-action="remove-asset" data-value="${key}" aria-label="Remove ${key}" title="Remove ${key}">${icon('trash',16)}</button>`:''}`;
+  const noun=cover?'artwork':kind;
+  const action=(a?'Replace ':'Choose ')+noun;
+  const hint=cover?'JPG, PNG or WebP · up to 25 MB and 50 megapixels':
+    kind==='audio'?'WAV or MP3 · 15 seconds to 20 minutes · up to 150 MB':
+    'MP4 or WebM · at least 640 px wide · up to 512 MB';
+  return `<div class="drop-target" data-drop="${key}">
+    <div><label class="btn upload-label ${cover?'primary':''}">${icon('upload',15)} ${action}
+      <input type="file" data-upload="${key}" accept="${kind}/*" aria-label="${action}" aria-describedby="${key}-hint">
+    </label>${a?`<button class="icon-btn" data-action="remove-asset" data-value="${key}" aria-label="Remove ${noun}" title="Remove ${noun}">${icon('trash',16)}</button>`:''}</div>
+    <small id="${key}-hint"><span class="drop-hint">Or drop a file here · </span>${hint}</small>
+    <span class="file-progress" role="status"></span>
+  </div>`;
+}
+function mediaPreview(r){
+  const media=r.media;
+  const src=media?.key?urls.get(media.key):media?.src;
+  if(!src)return '';
+  const kind=r.type==='Song'?'audio':'video';
+  return `<${kind} class="file-preview" aria-label="Preview ${esc(r.title)}" controls playsinline preload="metadata" src="${esc(src)}"></${kind}>`;
 }
 function coverPanel(r,ok){
   const a=r.cover,src=esc(coverSrc(r)),song=r.type==='Song';
@@ -564,56 +643,61 @@ function coverPanel(r,ok){
   const ratio=song?1:1000/560;
   const aspect=a?a.width/a.height:ratio;
   const mismatch=a&&(song?aspect!==1:aspect<1.6);
-  const heading=ok?'Artwork verified.':!a?'Add cover artwork.':mismatch?'Aspect ratio mismatch.':'Artwork too small.';
-  const rule=song?'Square artwork, at least 1,000 × 1,000 px.':'Landscape artwork, at least 1,000 × 560 px with a ratio of 1.6 or wider.';
+  const heading=ok?'Your cover is ready.':!a?'Add your cover.':mismatch?
+    song?'Your cover needs to be square.':'Choose a wider cover.':'Choose a larger cover.';
+  const rule=song?'Use a square image, at least 1,000 × 1,000 pixels.':'Use a wide image, at least 1,000 × 560 pixels. Its width must be at least 1.6 times its height.';
   const expected=sample?sampleCover.src:src;
   return `<section class="cover-panel inspection" data-check="cover">
-    <div class="mono muted">01 / Cover artwork</div>
+    <div class="mono muted">Cover artwork</div>
     <h3>${heading}</h3><p>${rule}</p>
-    ${!a?`<div class="missing-cover">${icon('image',35)}<span>No artwork selected</span></div>`:ok?`
+    <div class="asset-actions">${sample?btn('Use sample cover','sample-cover','','sample'):''}${fileButtons(r,'cover')}</div>
+    <div class="file-error" role="alert" hidden></div>
+    ${!a?'':ok?`
     <div class="verified"><img class="approved-art" style="aspect-ratio:${aspect}" src="${src}" alt="Verified cover artwork"><div><span class="mono">${icon('checkcircle',19)} Passed</span><strong>${a.width} × ${a.height} px</strong><p>${esc(a.name)}${a.sessionOnly?' · Session only':''}</p></div></div>`:`
     <div class="comparison">
       <figure><div class="detected" style="aspect-ratio:${aspect};max-width:${aspect*32}vh;--crop-w:${Math.min(100,100*ratio/aspect)}%;--crop-h:${Math.min(100,100*aspect/ratio)}%">
         <img src="${src}" alt="Current artwork">${mismatch?'<i></i>':''}</div>
-        <figcaption class="mono">Detected <span>${a.width} × ${a.height}</span></figcaption></figure>
+        <figcaption class="mono">Your image <span>${a.width} × ${a.height}</span></figcaption></figure>
       <figure><div class="expected" style="aspect-ratio:${ratio};max-width:${ratio*32}vh"><img src="${expected}" alt="${sample?'Sample square cover':'Example framing only'}"></div>
-        <figcaption class="mono">Expected <span>≥ ${song?'1000 × 1000':'1000 × 560'}</span></figcaption></figure>
+        <figcaption class="mono">Target <span>≥ ${song?'1000 × 1000':'1000 × 560'}</span></figcaption></figure>
     </div>`}
-    <div class="asset-actions">${fileButtons(r,'cover')}${sample?btn('Use sample cover','sample-cover','','sample'):''}</div>
-    <div class="file-error" role="alert" hidden></div>
-    <small>${a&&!ok?`${esc(a.name)}${a.sessionOnly?' · Session only':''} · ${sample?'Sample shown for comparison.':'Framing guide only.'} Your original is unchanged.`:'Local artwork limit · 25 MiB / 50 MP'}</small>
+    ${a&&!ok?`<small>${esc(a.name)}${a.sessionOnly?' · Session only':''} · ${sample?'Sample shown for comparison.':'Framing guide only.'} Your original is unchanged.</small>`:''}
   </section>`;
 }
 function preflightHTML(r){
   const results=checks(r),n=results.filter(c=>c.ok).length;
-  const heading=n===3?'Ready to launch.':['Three checks left.','Two checks left.','One check left.'][n];
+  const heading=n===3?'Checklist complete.':['Three checks left.','Two checks left.','One check left.'][n];
   const m=r.media;
   return `<div class="preflight">
     ${coverPanel(r,results[0].ok)}
-    <section class="summary-pane">
+    <section class="summary-pane" tabindex="-1" aria-label="Release checklist">
       <header class="preflight-summary ${n===3?'good':''}" role="status">
-        <div class="mono">Release preflight</div>
+        <div class="mono">02 / Get release-ready</div>
         <h3>${heading}</h3>
-        <div class="counter"><strong>0${n}<span>/03</span></strong>
+        <small>Local checklist only. Platforms review releases separately.</small>
+        <div class="counter" aria-label="${n} of 3 checks passed"><strong>0${n}<span>/03</span></strong>
           ${n===3?'<svg viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="25" r="22"/><path d="m14 25 7 7 15-16"/></svg>':''}</div>
       </header>
       <div class="inspections">
         ${results.map((check,i)=>`<div class="check-row ${i===1?'inspection':''}" data-check="${['cover','media','credits'][i]}">
           <div class="check-title"><b>0${i+1} / ${check.title}</b>
-            <span class="${check.ok?'pass':'fail'}">${check.ok?i===2?'Complete':'Passed':'Action required'}</span>
+            ${i===0&&!check.ok?`<button class="fix-cover" data-action="find-cover">Go to cover ↑</button>`:
+              `<span class="${check.ok?'pass':'fail'}">${check.ok?i===2?'Complete':'Passed':'Action required'}</span>`}
           </div>
-          ${i===1?`<small>${m?`${esc(m.name)} · ${preciseSec(m.duration)}${m.width?` · ${m.width} × ${m.height} px`:''}${m.sessionOnly?' · Session only':''}`:'No master selected'}</small>
-            ${!check.ok?`<small class="fail">${instruction(r,1)}</small>`:''}
-            <div class="asset-actions">${fileButtons(r,'media')}</div>
+          ${i===1?`<small>${m?`${esc(m.name)} · ${preciseSec(m.duration)}${m.width?` · ${m.width} × ${m.height} px`:''}${m.sessionOnly?' · Session only':''}`:'Choose your finished '+(r.type==='Song'?'song':'film')+'.'}</small>
+            ${m&&!check.ok?`<small class="fail">${instruction(r,1)}</small>`:''}
+            <div class="asset-actions">${fileButtons(r,'media')}</div>${mediaPreview(r)}
             <div class="file-error" role="alert" hidden></div>`:''}
-          ${i===2?`<div class="credit-line"><small>${esc(r.credits||'Add a production credit.')}</small>${btn('Edit','edit','edit')}</div>`:''}
+          ${i===2?`<div class="credit-line"><small>${esc(r.credits||'Who worked on this release? Add a name and role.')}</small>${btn(r.credits?'Edit':'Add credits','edit','edit','','data-field="credits" aria-label="'+(r.credits?'Edit':'Add')+' credits"')}</div>`:''}
         </div>`).join('')}
       </div>
-      ${r.type==='Song'?btn('Open Teaser Studio','tab','arrow','launch primary',`data-value="teaser" ${n===3?'':'disabled'}`):''}
+      ${r.type==='Film'?'<small>Teaser Studio is for songs. Share your film or trailer on your chosen platform.</small>':
+        n===3?btn('Create a promo video','tab','arrow','launch primary','data-value="teaser"'):
+        `<small>Next · ${nextAction(r)}. Complete all three checks to create a promo video.</small>`}
     </section>
   </div>`;
 }
-function teaserHTML(r){if(!checks(r).every(x=>x.ok))return `<div class="panel empty">${icon('alert',28)}<h3 style="margin:10px 0">Finish preflight first</h3><p>Teaser Studio is available when the cover, audio master and credits pass inspection.</p>${btn('Open preflight','tab','arrow','primary','data-value="preflight"')}</div>`;return `<div class="teaser-studio">
+function teaserHTML(r){if(!checks(r).every(x=>x.ok))return `<div class="panel empty">${icon('alert',28)}<h3 style="margin:10px 0">Finish the checklist first</h3><p>Check the cover, song and credits before creating a promo video.</p>${btn('Open checklist','tab','arrow','primary','data-value="preflight"')}</div>`;return `<div class="teaser-studio">
     <div class="monitor">
       <svg class="echo" viewBox="0 0 600 360" preserveAspectRatio="none" aria-hidden="true">
         ${Array.from({length:22},(_,i)=>`<path d="M0 ${174+i*.6} Q65 ${-170+23*i} 150 180 T300 180 T450 180 Q535 ${530-i*23} 600 ${186-i*.6}"/>`).join('')}
@@ -626,11 +710,11 @@ function teaserHTML(r){if(!checks(r).every(x=>x.ok))return `<div class="panel em
       <div class="mono monitor-time"><i></i><span id="transport">Still frame</span> / <span id="clock">00:07.00</span></div>
     </div>
     <div class="teaser-controls">
-      <div class="mono kicker">Teaser Studio / ${esc(r.id)}</div>
-      <h3>Find the moment.</h3>
-      <p>Choose a 15-second excerpt from your audio master.</p>
+      <div class="mono kicker">03 / Promote your release · Teaser Studio</div>
+      <h3>Make a promo video.</h3>
+      <p>Choose 15 seconds, preview your video, then export and download.</p>
       <div class="edit-section">
-        <label for="excerpt" class="mono">01 / Audio excerpt</label>
+        <label for="excerpt" class="mono">01 / Choose 15 seconds</label>
         <div class="source"><span>${esc(r.media.name)}</span><span class="mono" id="track-time">${preciseSec(r.media.duration)}</span></div>
         <div class="timeline">
           <div id="wave-strip" aria-hidden="true"></div>
@@ -639,9 +723,13 @@ function teaserHTML(r){if(!checks(r).every(x=>x.ok))return `<div class="panel em
           <input id="excerpt" disabled type="range" min="0" max="0" step="0.1" value="0" aria-label="Audio excerpt start time">
         </div>
         <div class="excerpt-range mono"><span>In <b id="excerpt-start">0:00.0</b></span><span>Out <b id="excerpt-end">0:15.0</b></span><span>Length<b>15.0 s</b></span></div>
+        <div class="nudge" role="group" aria-label="Adjust excerpt start">
+          ${[-1,-.1,.1,1].map(n=>`<button type="button" data-action="nudge" data-step="${n}" disabled aria-label="${n<0?'−':'+'}${Math.abs(n)} s · Move start ${n<0?'earlier':'later'}">${n<0?'−':'+'}${Math.abs(n)} s</button>`).join('')}
+        </div>
+        <span id="excerpt-announcement" class="sr-only" role="status"></span>
       </div>
       <div class="edit-section">
-        <div class="mono export-title">02 / Export <span id="format">Video</span></div>
+        <div class="mono export-title">02 / Preview &amp; export <span id="format">Video</span></div>
         <div class="export-status">
           <div id="teaser-msg" role="status">Loading audio and artwork…</div>
           <div id="record-progress" hidden><span></span><output id="elapsed" aria-live="off"></output></div>
@@ -669,11 +757,21 @@ function closeOverlay(){
     const id=target?.dataset.id;
     target=id?$$('.release-row,.calendar-entry,.work-open').find(row=>row.dataset.id===id&&row.offsetWidth):null;
   }
+  if(!target?.isConnected&&id)target=$$('.work-open,.calendar-entry,.release-row').find(row=>row.dataset.id===id&&row.offsetWidth);
   (target||$('.seg .active')||$('.brand'))?.focus();
   if(id)studioMotion.back(from,id,target);
   radio.refresh();
   lastFocus=null}
-function showForm(r=null){document.body.append(toastNode);toastNode.replaceChildren();stopTeaser();if(!r)lastFocus=document.activeElement;app.inert=true;overlay.innerHTML=`<div class="overlay-bg" data-action="cancel-form"></div><section class="modal" role="dialog" aria-modal="true" aria-label="${r?'Edit release':'New release'}"><button class="icon-btn close" data-action="cancel-form" aria-label="Close form">${icon('close')}</button><div class="mono muted" style="margin-bottom:7px">Release desk / ${r?'Edit':'Create'}</div><h2>${r?'Edit release':'New release'}</h2><form id="release-form"><div class="form-grid"><label class="full">Title<input name="title" required maxlength="80" value="${esc(r?.title||'')}" placeholder="e.g. A new transmission"></label><label>Release type<select name="type" ${r?.released?'disabled':''}><option ${r?.type==='Song'?'selected':''}>Song</option><option ${r?.type==='Film'?'selected':''}>Film</option></select></label><label>Release date<input name="date" type="date" min="0001-01-01" max="9999-12-31" required value="${esc(r?.date||day(1))}"></label><label class="full">Artist / studio<input name="artist" maxlength="80" value="${esc(r?.artist||'')}" placeholder="Independent artist"></label><label class="full">Production credits<textarea name="credits" maxlength="1000" placeholder="Music, direction, editing…">${esc(r?.credits||'')}</textarea></label><label class="full">Release notes<textarea name="notes" maxlength="1000" placeholder="A little context for your team…">${esc(r?.notes||'')}</textarea></label></div><p class="small" style="margin-top:10px">Title and date are required. Add credits and both assets to pass preflight.</p><div class="form-actions">${btn('Cancel','cancel-form','','','type="button"')}<button class="btn primary" type="submit">${r?'Save changes':'Create release'} ${icon('arrow',15)}</button></div></form></section>`;document.body.style.overflow='hidden';$('#release-form').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.currentTarget);const title=String(f.get('title')).trim();if(!title||!validDate(f.get('date'))){
+let editSource;
+function cancelForm(){
+  if(!selected)return closeOverlay();
+  renderDrawer();
+  const control=editSource==='credits'?$('[data-field=credits]'):editSource==='next-check'?$('[data-action=next-check]'):$('.drawer-bottom [data-action=edit]');
+  control?.focus();
+}
+function showForm(r=null){
+  editSource=document.activeElement?.dataset.field||document.activeElement?.dataset.action;
+  document.body.append(toastNode);toastNode.replaceChildren();stopTeaser();if(!r)lastFocus=document.activeElement;app.inert=true;overlay.innerHTML=`<div class="overlay-bg" data-action="cancel-form"></div><section class="modal" role="dialog" aria-modal="true" aria-label="${r?'Edit release':'New release'}"><button class="icon-btn close" data-action="cancel-form" aria-label="Close form">${icon('close')}</button><div class="mono muted" style="margin-bottom:7px">01 / Plan your release</div><h2>${r?'Edit release':'New release'}</h2><form id="release-form"><div class="form-grid"><label class="full">Title (required)<input name="title" required maxlength="80" value="${esc(r?.title||'')}" placeholder="e.g. A new transmission"></label><label>Release type<select name="type" ${r?.released?'disabled':''}><option ${r?.type==='Song'?'selected':''}>Song</option><option ${r?.type==='Film'?'selected':''}>Film</option></select></label><label>Release date<input name="date" type="date" min="0001-01-01" max="9999-12-31" required value="${esc(r?.date||day(1))}"></label><label class="full">Artist / studio<input name="artist" maxlength="80" value="${esc(r?.artist||'')}" placeholder="Independent artist"></label><label class="full">Who worked on this release?<textarea name="credits" maxlength="1000" placeholder="Add names and roles, e.g. Music by Sam Lee">${esc(r?.credits||'')}</textarea></label><label class="full">Release notes<textarea name="notes" maxlength="1000" placeholder="A little context for your team…">${esc(r?.notes||'')}</textarea></label></div><p class="small" style="margin-top:10px">Only title and date are required. Add files on the checklist. Keep a backup of your work.</p><div class="form-actions">${btn('Cancel','cancel-form','','','type="button"')}<button class="btn primary" type="submit">${r?'Save changes':'Create release'} ${icon('arrow',15)}</button></div></form></section>`;document.body.style.overflow='hidden';$('#release-form').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.currentTarget);const title=String(f.get('title')).trim();if(!title||!validDate(f.get('date'))){
   const field=e.currentTarget.elements.namedItem(!title?'title':'date');
   field.setCustomValidity(!title?'Enter a release title.':'Enter a valid date.');
   field.reportValidity();
@@ -682,19 +780,22 @@ function showForm(r=null){document.body.append(toastNode);toastNode.replaceChild
 }const type=f.get('type')||r?.type||'Song';const values={title,type,date:f.get('date'),artist:String(f.get('artist')).trim(),credits:String(f.get('credits')).trim(),notes:String(f.get('notes')).trim()};if(r){
   const wasReady=checks(r).every(c=>c.ok);
   const oldMedia=r.type!==type?r.media:null;
+  if(oldMedia&&!confirm('Changing the release type will remove the current song or film from this release. Your original file will stay on your device. Continue?'))return;
   if(r.type!==type){pending.get(r)?.clear();r.media=null;r.released=false}
   Object.assign(r,values);
   if(persist()&&oldMedia?.key)delFile(oldMedia.key);
   if(period!=='all')period=past(r)?'past':'upcoming';
+  if(statusFilter==='Overdue'&&!overdue(r))statusFilter='All statuses';
   if(catalogView==='calendar')focusMonth(r.date);
-  render();openRelease(r.id,'preflight',!wasReady&&checks(r).every(c=>c.ok));notify('Release updated.')}else{const id='AF-'+Math.random().toString(36).slice(2,8).toUpperCase();data.push({id,...values,cover:null,media:null,released:false,sample:false});persist();if(catalogView==='calendar')focusMonth(values.date);view='desk';period=past(byId(id))?'past':'upcoming';statusFilter='All statuses';typeFilter='All types';query='';render();openRelease(id,'preflight');notify('Release created. Add your assets to begin.')}});$('input[name=title]')?.focus()}
+  render();openRelease(r.id,'preflight',!wasReady&&checks(r).every(c=>c.ok));notify('Release updated.')}else{const id='AF-'+Math.random().toString(36).slice(2,8).toUpperCase();dismissWelcome();data.push({id,...values,cover:null,media:null,released:false,sample:false});persist();if(catalogView==='calendar')focusMonth(values.date);view='desk';period=past(byId(id))?'past':'upcoming';statusFilter='All statuses';typeFilter='All types';query='';render();openRelease(id,'preflight');notify('Release created. Start with your cover.')}});$('input[name=title]')?.focus()}
 async function inspectFile(file,key,type){
   const kind=key==='cover'?'image':type==='Song'?'audio':'video';
+  const formats={image:'JPG or PNG',audio:'WAV or MP3',video:'MP4 or WebM'}[kind];
   const limit={image:25,audio:150,video:512}[kind];
-  if(!file.size)throw Error('This file is empty.');
+  if(!file.size)throw Error('This file is empty. Choose another file.');
   if(file.size>limit*1024*1024)throw Error(`The ${kind} limit is ${limit} MiB. Choose a smaller file.`);
   if(file.type&&file.type!=='application/octet-stream'&&!file.type.startsWith(kind+'/'))
-    throw Error(`Choose a supported ${kind} file.`);
+    throw Error(`Choose a supported ${kind} file, such as ${formats}.`);
   const url=URL.createObjectURL(file);
   const element=kind==='image'?new Image():document.createElement('video');
   const mime=file.type.startsWith(kind+'/')?file.type:kind+'/unknown';
@@ -702,7 +803,7 @@ async function inspectFile(file,key,type){
     await new Promise((resolve,reject)=>{
       const timer=setTimeout(()=>reject(Error('Inspection timed out. Try another file.')),15000);
       const done=()=>{clearTimeout(timer);resolve()};
-      element.onerror=()=>{clearTimeout(timer);reject(Error(`Unsupported or damaged ${kind} file.`))};
+      element.onerror=()=>{clearTimeout(timer);reject(Error(`Unsupported or damaged ${kind} file. Try ${formats}.`))};
       if(kind==='image')element.onload=done;
       else{
         element.preload='auto';
@@ -724,17 +825,17 @@ async function inspectFile(file,key,type){
       if(!width||!height)throw Error('No readable video track found.');
       return {duration,width,height,mime};
     }
-    if(width||height)throw Error('Choose an audio master without a video track.');
+    if(width||height)throw Error('Choose a song file without video, such as WAV or MP3.');
     // Verify the same decoded samples used by the studio, including the 15 s boundary.
     const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
     if(!Offline)throw Error('Audio decoding is unavailable. Try desktop Chrome or Edge.');
     // A small compressed file can otherwise allocate gigabytes of decoded PCM.
-    if(duration>1200)throw Error('Choose an audio master up to 20 minutes long.');
+    if(duration>1200)throw Error('Choose a song up to 20 minutes long.');
     const decoder=new Offline(1,1,48000);
     const buffer=await decoder.decodeAudioData(await file.arrayBuffer()).catch(()=>{
       throw Error('Audio could not be decoded. Try a WAV or MP3 file.');
     });
-    if(!buffer.length)throw Error('The audio master is empty.');
+    if(!buffer.length)throw Error('The song file is empty.');
     return {duration:buffer.duration,mime};
   }finally{
     element.onerror=element.onloadeddata=element.onload=null;
@@ -749,8 +850,14 @@ const pending=new WeakMap();
 function syncPending(r){
   if(selected!==r.id||!$('.drawer:not(.leaving)'))return;
   const busy=!!pending.get(r)?.size;
-  for(const row of $$('.inspection'))row.classList.toggle('checking',!!pending.get(r)?.has(row.dataset.check));
+  for(const row of $$('.inspection')){
+    const active=!!pending.get(r)?.has(row.dataset.check);
+    row.classList.toggle('checking',active);
+    $('.file-progress',row).textContent=active?'Checking file…':'';
+  }
   $('.drawer').setAttribute('aria-busy',String(busy));
+  const next=$('[data-action=next-check]');
+  if(next)next.disabled=busy;
   const mark=$('[data-action=release]');
   if(mark)mark.disabled=busy||state(r)!=='Ready';
   for(const b of $$('#overlay [data-value=teaser]'))b.disabled=busy||(!b.matches('[role=tab]')&&!checks(r).every(c=>c.ok));
@@ -767,7 +874,7 @@ async function uploadFile(r,key,file,sample=false){
   tasks.set(key,token);
   const current=()=>tasks.get(key)===token&&byId(r.id)===r&&r.type===type;
   syncPending(r);
-  notify(`Inspecting ${file?.name||sampleCover.name}…`);
+  notify(`Checking ${file?.name||sampleCover.name}…`);
   try{
     if(sample){
       const response=await fetch(sampleCover.src);
@@ -777,11 +884,13 @@ async function uploadFile(r,key,file,sample=false){
     const meta=await inspectFile(file,key,type);
     if(!current())return;
     const fileKey=`${r.id}-${key}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const progressLabel=selected===r.id&&$('.inspection[data-check="'+key+'"] .file-progress');
+    if(progressLabel)progressLabel.textContent='Saving a copy in this browser…';
     const durable=sample||await putFile(fileKey,file);
     if(!current()){if(!sample)delFile(fileKey);return}
     const wasReady=checks(r).every(c=>c.ok);
     const old=r[key];
-    if(key==='cover'&&!sample)urls.set(fileKey,URL.createObjectURL(file));
+    if(!sample)urls.set(fileKey,URL.createObjectURL(file));
     r[key]=sample?{...sampleCover,...meta}:{...meta,name:file.name,key:fileKey,size:file.size,sessionOnly:!durable};
     r.released=false;
     if(persist()&&old?.key)delFile(old.key);
@@ -792,7 +901,7 @@ async function uploadFile(r,key,file,sample=false){
       $('.inspection[data-check="'+key+'"]')?.classList.add('updated');
     }
     const passed=checks(r).filter(c=>c.ok).length;
-    const progress=passed===3?'Ready to launch.':`${passed} of 3 checks passed.`;
+    const progress=passed===3?'Checklist complete.':`${passed} of 3 checks passed.`;
     notify(`Checks updated. ${progress}${durable?'':' File available this session only.'}`);
   }catch(e){
     if(current()){
@@ -811,6 +920,29 @@ async function uploadFile(r,key,file,sample=false){
     if(tasks.get(key)===token)tasks.delete(key);
     syncPending(r);
   }
+}
+// Drops and the native picker share validation, local storage and stale-read guards.
+for(const eventName of ['dragover','dragleave','drop']){
+  document.addEventListener(eventName,event=>{
+    const zone=event.target.closest('[data-drop]');
+    if(eventName==='dragleave'){
+      if(zone&&!zone.contains(event.relatedTarget))zone.classList.remove('dragging');
+      return;
+    }
+    if(!event.dataTransfer.types.includes('Files'))return;
+    event.preventDefault();
+    if(!zone)return;
+    if(eventName==='dragover'){
+      event.dataTransfer.dropEffect='copy';
+      zone.classList.add('dragging');
+      return;
+    }
+    zone.classList.remove('dragging');
+    const files=event.dataTransfer.files,r=byId(selected);
+    if(files.length!==1)return notify('Choose one file at a time.');
+    $('input',zone).focus({preventScroll:true});
+    if(r)uploadFile(r,zone.dataset.drop,files[0]);
+  });
 }
 // Teaser engine: shared audio clock drives preview and recording; the decoded envelope and live analyser drive the waveform.
 async function assetBlob(a){if(a?.key)return getFile(a.key);if(a?.src){const res=await fetch(a.src);if(!res.ok)throw Error('Sample file could not be loaded.');return res.blob()}return null}
@@ -977,7 +1109,7 @@ function excerptEnvelope(t){
   t.envelope=envelope.map(v=>v/peak);
 }
 function setTeaserMessage(msg){const n=$('#teaser-msg');if(n)n.textContent=msg}
-async function initTeaser(r){const canvas=$('#teaser-canvas');if(!canvas)return;const t={release:r,canvas,active:true,running:false,offset:0};teaser=t;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Web Audio is unavailable in this browser.');const [cover,audio]=await Promise.all([assetBlob(r.cover),assetBlob(r.media)]);if(!cover||!audio)throw Error('Original files are missing. Replace them in Preflight.');if(!t.active)return;t.ctx=new AC();const coverURL=URL.createObjectURL(cover);try{t.image=await new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=()=>rej(Error('Cover could not be decoded.'));img.src=coverURL})}finally{URL.revokeObjectURL(coverURL)}if(!t.active)return;t.buffer=await t.ctx.decodeAudioData(await audio.arrayBuffer());if(!t.active)return;if(t.buffer.duration<15)throw Error('The decoded song is shorter than 15 seconds.');const input=$('#excerpt');
+async function initTeaser(r){const canvas=$('#teaser-canvas');if(!canvas)return;const t={release:r,canvas,active:true,running:false,offset:0};teaser=t;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Web Audio is unavailable in this browser.');const [cover,audio]=await Promise.all([assetBlob(r.cover),assetBlob(r.media)]);if(!cover||!audio)throw Error('Original files are missing. Replace them in the release checklist.');if(!t.active)return;t.ctx=new AC();const coverURL=URL.createObjectURL(cover);try{t.image=await new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=()=>rej(Error('Cover could not be decoded.'));img.src=coverURL})}finally{URL.revokeObjectURL(coverURL)}if(!t.active)return;t.buffer=await t.ctx.decodeAudioData(await audio.arrayBuffer());if(!t.active)return;if(t.buffer.duration<15)throw Error('The decoded song is shorter than 15 seconds.');const input=$('#excerpt');
   input.max=Math.floor((t.buffer.duration-15)*10)/10;
   t.mime=mimeChoice(t);
   $('#format').textContent=t.mime?t.mime.split(';')[0].split('/')[1].toUpperCase():'Preview only';
@@ -985,7 +1117,7 @@ async function initTeaser(r){const canvas=$('#teaser-canvas');if(!canvas)return;
   await Promise.all([document.fonts.load('800 96px Manrope'),document.fonts.load('720 100px "Big Shoulders"'),document.fonts.load('500 22px "IBM Plex Mono"')]).catch(()=>{});
   if(!t.active)return;
   controlsRunning(t,false);
-  setTeaserMessage(!t.mime?unsupported:Number(input.max)===0?'The full 15-second track is selected.':matchMedia('(pointer:coarse), (max-width:690px)').matches?'Tap the track to seek or drag the selection.':'Drag the selection. Arrow keys move 0.1 s, Shift + arrow moves 1 s.');
+  setTeaserMessage(!t.mime?unsupported:Number(input.max)===0?'The full 15-second track is selected.':matchMedia('(pointer:coarse), (max-width:690px)').matches?'Tap the track or use the buttons to adjust the start.':'Drag the selection. Arrow keys move 0.1 s, Shift + arrow moves 1 s.');
   
   t.image=prepareCover(t.image);
   setupWaveform(t)}catch(e){if(t.active)setTeaserMessage((e.message||'Unable to prepare teaser.')+' Check your files or try desktop Chrome or Edge.')}}
@@ -1039,7 +1171,7 @@ function setupWaveform(t){
 }
 function updateExcerpt(t){const input=$('#excerpt');if(!input)return;if(t?.downloadURL&&Number(input.value)!==t.offset){
     clearDownload(t);
-    setTeaserMessage('Excerpt changed. Cut again to download this selection.');
+    setTeaserMessage('Excerpt changed. Export again to download this version.');
   }
   const n=Number(input.value)||0;$('#excerpt-start').textContent=preciseSec(n);$('#excerpt-end').textContent=preciseSec(n+15);input.setAttribute('aria-valuetext',preciseSec(n)+' to '+preciseSec(n+15));const duration=t?.buffer?.duration||15;
   const timeline=$('.timeline');
@@ -1074,6 +1206,7 @@ function controlsRunning(t,active){
   $('#preview-btn').disabled=active;
   $('#record-btn').disabled=active||!t.mime;
   $('#excerpt').disabled=active||Number($('#excerpt').max)===0;
+  for(const button of $$('.nudge button'))button.disabled=$('#excerpt').disabled;
   $('#stop-btn').hidden=!active;
   $('#record-progress').hidden=!active;
   $('.teaser-studio').classList.toggle('playing',active);
@@ -1088,6 +1221,7 @@ function clearDownload(t){
   video.onloadeddata=video.onerror=null;
   video.pause();
   video.hidden=true;
+  video.removeAttribute('poster');
   if(video.hasAttribute('src')){video.removeAttribute('src');video.load()}
   t.canvas.hidden=false;
   if(t.downloadURL)URL.revokeObjectURL(t.downloadURL);
@@ -1125,6 +1259,8 @@ function endRun(t,run,message,success=false){
     const restoreFocus=document.activeElement===$('#stop-btn');
     controlsRunning(t,false);
     drawTeaser(t);
+    // Show the editor still while the completed video is paused at its opening fade.
+    if(success)$('#teaser-video').poster=t.canvas.toDataURL('image/jpeg',.9);
     setTeaserMessage(message);
     if(restoreFocus)$(success?'#download-btn':run.record?'#record-btn':'#preview-btn').focus();
   }
@@ -1167,7 +1303,7 @@ function startRecording(t,run){
       video.ontimeupdate=()=>{if(t.active&&t.downloadURL)monitorState('Exported',video.currentTime)};
       video.hidden=false;
       t.canvas.hidden=true;
-      endRun(t,run,`Teaser ready · ${t.ext.toUpperCase()} · ${(blob.size/1048576).toFixed(1)} MB. Play or download your cut.`,true);
+      endRun(t,run,`Teaser ready · ${t.ext.toUpperCase()} · ${(blob.size/1048576).toFixed(1)} MB. Play or download your video.`,true);
     };
     video.preload='auto';
     video.src=t.downloadURL=URL.createObjectURL(blob);
@@ -1185,6 +1321,7 @@ async function playTeaser(record){
   controlsRunning(t,true);
   $('#record-progress span').style.width='0%';
   $('#stop-btn').focus();
+  if(matchMedia('(max-width:690px)').matches)$('.monitor').scrollIntoView({block:'start'});
   try{
     run.timer=setTimeout(()=>endRun(t,run,'Audio could not start. Check browser playback permissions.'),5000);
     await t.ctx.resume();
@@ -1224,7 +1361,7 @@ async function playTeaser(record){
     };
     source.start(start,t.offset,15);
     run.timer=setTimeout(()=>endRun(t,run,'Playback interrupted. Please retry.'),18000);
-    setTeaserMessage(record?'Recording… keep this tab visible.':'Playing your 15-second excerpt.');
+    setTeaserMessage(record?'Recording 15 seconds… keep this tab visible.':'Playing your 15-second excerpt.');
     const echo=!record&&!t.reduceMotion&&$('.echo');
     const needle=$('.needle');
     function tick(){
@@ -1272,11 +1409,11 @@ async function hydrate(){
     if(!(file instanceof Blob)||!file.size||(a.size&&file.size!==a.size)){
       r[key]=null;
       missing=true;
-    }else if(key==='cover')urls.set(a.key,URL.createObjectURL(file));
+    }else urls.set(a.key,URL.createObjectURL(file));
   }
   persist();
   render();
-  if(missing)notify('Some local files are unavailable. Check storage or replace them in Preflight.');
+  if(missing)notify('Some local files are unavailable. Check storage or replace them in the release checklist.');
 }
 // Interaction layer — event delegation keeps render cycles deterministic.
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const action=b.dataset.action;const r=byId(selected);if(b.tagName==='BUTTON'&&b.closest('form')&&b.type==='submit'&&action!=='cancel-form')return;switch(action){
@@ -1291,21 +1428,56 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
       studioMotion.entrance();
       break;
     }
+    case'dismiss':dismissWelcome();render();$('[data-action=new]').focus();break;
+    case'explore':dismissWelcome();render();$('.work-open[data-id="AF-001"]')?.focus({preventScroll:true});openRelease('AF-001','preflight');break;
+    case'overdue':period='past';statusFilter='Overdue';typeFilter='All types';query='';calendarDay='';
+      if(catalogView==='calendar')focusMonth(filtered()[0]?.date||day());
+      render();$('#status-filter').focus();notify('Overdue releases. Change the date or mark a release you already published.');break;
     case'focus-search':view='desk';render();$('#query').focus();$('#release-section').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});break;case'new':selected=null;showForm();break;case'period':period=b.dataset.value;
+  if(statusFilter==='Overdue'&&period==='upcoming'){
+    statusFilter='All statuses';$('#status-filter').value=statusFilter;
+  }
   for(const item of $$('.seg button')){
     item.classList.toggle('active',item===b);
     item.setAttribute('aria-pressed',String(item===b))
   }
-  studioMotion.catalog(renderRows,false);break;case'clear':calendarDay='';query='';statusFilter='All statuses';typeFilter='All types';period='all';render();$('#query').focus();break;case'jump':openRelease(b.dataset.id,b.dataset.value);break;case'inspect':openRelease(b.dataset.id,'preflight');break;case'open':openRelease(b.dataset.id);break;case'close':closeOverlay();break;case'tab':if(b.dataset.value===tab)break;tab=b.dataset.value;renderDrawer();break;case'edit':if(r)showForm(r);break;case'cancel-form':e.preventDefault();if(r){renderDrawer()}else closeOverlay();break;case'delete':if(r&&confirm(`Delete “${r.title}” and its stored files from this device? This cannot be undone.`)){data=data.filter(x=>x.id!==r.id);if(persist())for(const k of ['cover','media'])if(r[k]?.key)delFile(r[k].key);render();closeOverlay();notify('Release deleted.')}break;case'release':if(r&&state(r)==='Ready'){stopTeaser();r.released=true;persist();render();renderDrawer();notify('Marked as released. No external publication was performed.')}break;case'unrelease':if(r){stopTeaser();r.released=false;persist();render();renderDrawer();notify('Release returned to active tracking.')}break;case'remove-asset':if(r){const k=b.dataset.value;pending.get(r)?.delete(k);const old=r[k];r[k]=null;r.released=false;if(persist()&&old?.key)delFile(old.key);render();renderDrawer();notify('Asset removed.')}break;case'sample-cover':if(r)await uploadFile(r,'cover',null,true);break;case'preview':await playTeaser(false);break;case'record':await playTeaser(true);break;case'stop':if(teaser)finishPlayback(teaser);break;case'download':downloadTeaser();break;case'reset':resetSamples();break;}});
+  studioMotion.catalog(renderRows,false);break;case'clear':calendarDay='';query='';statusFilter='All statuses';typeFilter='All types';period='all';render();$('#query').focus();break;case'jump':openRelease(b.dataset.id,b.dataset.value);break;case'inspect':{
+    const item=byId(b.dataset.id);
+    if(item)openRelease(item.id,!checks(item).every(c=>c.ok)?'preflight':overdue(item)||item.type==='Film'?'overview':'teaser');
+    break;
+  }case'open':openRelease(b.dataset.id);break;case'close':closeOverlay();break;case'tab':if(b.dataset.value===tab)break;tab=b.dataset.value;renderDrawer();break;case'next-check':{
+    const i=checks(r).findIndex(c=>!c.ok);
+    if(i===2){showForm(r);$('[name=credits]').focus();break}
+    if(tab!=='preflight'){tab='preflight';renderDrawer()}
+    const target=i===0?$('.cover-panel .sample')||$('[data-upload=cover]'):$('[data-upload=media]');
+    if(target){
+      target.closest('.asset-actions').scrollIntoView({block:'center'});
+      target.focus({preventScroll:true});
+      if(target.type==='file')target.click();
+    }
+    break;
+  }
+  case'find-cover':$('[data-upload=cover]').focus();break;
+  case'edit':if(r){showForm(r);if(b.dataset.field)$('[name=credits]').focus()}break;case'cancel-form':e.preventDefault();cancelForm();break;case'delete':if(r&&confirm(`Delete “${r.title}” and its stored files from this device? This cannot be undone.`)){data=data.filter(x=>x.id!==r.id);if(persist())for(const k of ['cover','media'])if(r[k]?.key)delFile(r[k].key);render();closeOverlay();notify('Release deleted.')}break;case'release':if(r&&state(r)==='Ready'){stopTeaser();r.released=true;persist();if(statusFilter==='Overdue')statusFilter='All statuses';render();renderDrawer();notify('Marked as published on this desk only. Nothing was sent.')}break;case'unrelease':if(r){stopTeaser();r.released=false;persist();render();renderDrawer();notify('Release returned to active tracking.')}break;case'remove-asset':if(r){const k=b.dataset.value;pending.get(r)?.delete(k);const old=r[k];r[k]=null;r.released=false;if(persist()&&old?.key)delFile(old.key);render();renderDrawer();notify('Asset removed.')}break;case'sample-cover':if(r)await uploadFile(r,'cover',null,true);break;case'nudge':{
+    const input=$('#excerpt');
+    if(!input||input.disabled||!teaser||teaser.run)break;
+    input.value=(Number(input.value)+Number(b.dataset.step)).toFixed(1);
+    updateExcerpt(teaser);
+    $('#excerpt-announcement').textContent='Selected '+input.getAttribute('aria-valuetext');
+    break;
+  }
+  case'preview':await playTeaser(false);break;case'record':await playTeaser(true);break;case'stop':if(teaser)finishPlayback(teaser);break;case'download':downloadTeaser();break;case'reset':resetSamples();break;}});
 document.addEventListener('input',e=>{if(e.target.id==='query'){query=e.target.value;renderRows()}if(e.target.id==='excerpt')updateExcerpt(teaser)});
-document.addEventListener('change',e=>{if(e.target.id==='status-filter'){statusFilter=e.target.value;renderRows()}if(e.target.id==='type-filter'){typeFilter=e.target.value;renderRows()}if(e.target.dataset.upload){const r=byId(selected);if(r){uploadFile(r,e.target.dataset.upload,e.target.files[0]);e.target.value=''}}});
+document.addEventListener('change',e=>{if(e.target.id==='status-filter'){statusFilter=e.target.value;
+    if(statusFilter==='Overdue'&&period==='upcoming')$('.seg [data-value=past]').click();
+    else renderRows()}if(e.target.id==='type-filter'){typeFilter=e.target.value;renderRows()}if(e.target.dataset.upload){const r=byId(selected);if(r){uploadFile(r,e.target.dataset.upload,e.target.files[0]);e.target.value=''}}});
 document.addEventListener('keydown',e=>{if($('#listening').open||palette.open)return;
   if(e.target.matches('[role=tab]')&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
     e.preventDefault();
     const tabs=$$('[role=tab]'),i=tabs.indexOf(e.target);
     tabs[e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length].click()
   }
-  if(e.key==='Escape'&&overlay.innerHTML){if($('#release-form')&&selected){renderDrawer()}else closeOverlay()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!overlay.innerHTML){e.preventDefault();view='desk';render();$('#query').focus()}if(e.key==='Tab'&&overlay.innerHTML){const dialog=$('[role=dialog]');const focusables=$$('button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), video[controls]',dialog).filter(x=>x.offsetParent!==null);if(focusables.length){const first=focusables[0],last=focusables.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}});
+  if(e.key==='Escape'&&overlay.innerHTML){if($('#release-form'))cancelForm();else closeOverlay()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!overlay.innerHTML){e.preventDefault();view='desk';render();$('#query').focus()}if(e.key==='Tab'&&overlay.innerHTML){const dialog=$('[role=dialog]');const focusables=$$('button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), video[controls], audio[controls]',dialog).filter(x=>x.offsetParent!==null);if(focusables.length){const first=focusables[0],last=focusables.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}});
 let currentDay=day();
 function refreshDate(){
   if(currentDay===day())return;
