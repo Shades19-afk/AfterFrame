@@ -53,6 +53,26 @@ const promoKit=(()=>{
     c.fillText(r.artist||'Independent',margin,top-px-18,w-2*margin);
   }
 
+  function settings(r){
+    const {format,offset}=r.promotion||{};
+    return {
+      format:['story','square'].includes(format)?format:r.type==='Song'?'video':'square',
+      offset:r.type==='Song'&&Number.isFinite(offset)&&offset>=0?offset:0
+    };
+  }
+  function remember(r,changes){
+    const current=settings(r);
+    if(!Object.keys(changes).some(key=>changes[key]!==current[key]))return;
+    r.promotion={...current,...changes};
+    // A delayed excerpt save must never replace a newer catalog from another tab.
+    try{
+      if(localStorage.getItem(KEY)!==savedRecords){
+        notify('The catalog changed in another tab. Reload before saving promo settings.');
+        return;
+      }
+    }catch{notify('Promo settings are only available this session.');return}
+    if(!persist())notify('Promo settings could only be saved for this session.');
+  }
   function mount(r){
     const panel=$('.promo-print');
     if(!panel)return;
@@ -60,7 +80,8 @@ const promoKit=(()=>{
     const message=$('[role=status]',panel),video=$('.teaser-studio');
     let mode,revision=0;
     async function choose(key){
-      if(key===mode||teaser?.run)return;
+      if(key===mode||teaser?.run||savingFile)return;
+      if(mode)remember(r,{format:key});
       mode=key;
       const current=++revision;
       for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.format===key));
@@ -88,14 +109,17 @@ const promoKit=(()=>{
       }
     }
     for(const b of buttons)b.onclick=()=>choose(b.dataset.format);
-    save.onclick=()=>{
+    save.onclick=()=>exportFile(async()=>{
       const name=mode;
-      canvas.toBlob(blob=>{
-        if(blob)downloadCopy(r,name+'.png',blob);
-        else message.textContent='Image export failed. Try again in another browser.';
-      },'image/png');
-    };
-    choose(buttons[0].dataset.format);
+      save.disabled=true;
+      try{
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+        if(!blob)throw Error();
+        downloadCopy(r,name+'.png',blob);
+      }catch{message.textContent='Image export failed. Try again in another browser.'}
+      finally{save.disabled=false}
+    });
+    choose(settings(r).format);
   }
-  return {html,mount};
+  return {html,mount,settings,remember};
 })();

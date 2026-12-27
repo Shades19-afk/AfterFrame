@@ -100,3 +100,102 @@
 .plan #roadmap {border-top:0;margin-top:0;padding-top:10px}
 #roadmap [data-task=edit] {margin-left:auto}
 #roadmap .task-edit {min-width:0}
+
+/* The release heading doubles as the workspace selector. */
+.drawer .release-switcher {
+  display:flex;gap:14px;align-items:center;margin-bottom:16px;flex:none;
+  --switch-line:color-mix(in srgb,currentColor 22%,transparent)
+}
+.switch-current,.switch-steps,.switch-search,#switch-menu button,.switch-art {
+  display:flex;align-items:center
+}
+.switch-current,.switch-steps {border:1px solid var(--switch-line);border-radius:6px}
+.switch-current {position:relative;gap:12px;padding:6px;width:min(46%,460px)}
+.switch-art {
+  width:56px;height:56px;flex:none;border-radius:3px;object-fit:cover;
+  background:color-mix(in srgb,currentColor 9%,transparent);justify-content:center
+}
+.switch-copy {min-width:0;flex:1}
+.switch-copy>*,.switch-results strong,.switch-results small {
+  display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+.release-switcher .switch-copy h2 {
+  font-size:clamp(19px,1.7vw,26px);letter-spacing:-.04em;line-height:1.15;margin:1px 0
+}
+.switch-copy .mono,#switch-menu .mono {font-size:11px;letter-spacing:.06em}
+.release-switcher p,.switch-status>span+span {font-size:12px;color:var(--soft)}
+.switch-copy .mono {color:var(--soft)}
+.switch-current:has(:focus-visible) {outline:2px solid var(--focus);outline-offset:2px}
+.studio .switch-current:has(:focus-visible) {outline-color:#ffad94}
+#switch-open:focus-visible {outline:none}
+.switch-current button,.switch-steps button,.switch-search button {
+  min-height:44px;width:44px;flex:none;display:grid;place-items:center;border-radius:5px
+}
+#switch-open::after {content:"";position:absolute;inset:0;border-radius:6px}
+#switch-open svg {transform:rotate(90deg)}
+.switch-steps button:first-child svg {transform:rotate(180deg)}
+.switch-steps button+button {border-left:1px solid var(--switch-line);border-radius:0 5px 5px 0}
+#switch-open:enabled:hover::after,.switch-steps button:enabled:hover,.switch-search button:hover {
+  background:color-mix(in srgb,currentColor 7%,transparent)
+}
+.switch-status {display:grid;gap:2px;margin-right:auto}
+.switch-status .tag {margin:0}
+.studio .release-switcher {--soft:#c4d0cd;--ok:#9ee5bd;--alert:#ffad94;--warning:#ffe1a5}
+.studio .release-switcher .tag {color:inherit}
+.studio .release-switcher .back {display:none}
+.studio .release-switcher {margin-bottom:4px}
+#switch-menu {
+  position:fixed;inset:auto;margin:0;padding:0;width:min(460px,calc(100vw - 24px));
+  left:min(var(--anchor-x),max(12px,100vw - 472px));top:min(var(--anchor-y),36dvh);
+  max-height:min(545px,62dvh);overflow:hidden;border:1px solid var(--rule);border-radius:9px;
+  background:var(--surface);color:var(--ink);box-shadow:0 16px 60px #0003
+}
+#switch-menu[open] {display:flex;flex-direction:column}
+#switch-menu::backdrop {background:#10151842}
+.switch-search {gap:10px;padding:5px 6px 5px 16px;border-bottom:1px solid var(--rule)}
+.switch-search input {min-width:0;flex:1;padding:8px 0;font-size:16px;background:none;border:none;color:inherit}
+.switch-search input::placeholder {color:var(--soft)}
+.switch-results {overflow:auto;overscroll-behavior:contain;padding:6px;scroll-padding:6px}
+.switch-results :is(.mono,p) {padding:8px 10px;color:var(--soft)}
+.switch-results button {width:100%;padding:9px;gap:12px;text-align:left;border-radius:4px}
+.switch-results button:is(:hover,:focus-visible,[aria-current=true]) {background:color-mix(in srgb,var(--accent) 13%,transparent)}
+.switch-results button>span:not(.switch-art) {flex:1;min-width:0}
+.switch-results strong {white-space:normal;overflow-wrap:anywhere;font-size:16px;letter-spacing:-.02em}
+.switch-results small {font-size:12px;color:var(--soft);line-height:1.5}
+.switch-results button>svg {color:var(--focus);flex:none}
+.switch-results small:last-child {white-space:normal}
+@media(min-width:1120px){
+  .studio .drawer-scroll>.wrap {position:relative}
+  .studio .release-switcher {margin:0 385px 14px 0}
+  .studio .switch-current {width:min(54%,460px)}
+  .studio .promo-picker {position:absolute;top:13px;right:0}
+}
+@media(min-width:851px) and (max-height:900px){
+  .studio .monitor {gap:7px;padding-block:10px}
+  .studio .teaser-canvas {width:clamp(200px,calc((100dvh - 365px)*.5625),300px)}
+  .studio .teaser-controls {padding-block:12px}
+  .studio .teaser-controls .edit-section {margin-top:8px;padding-top:8px}
+  .studio .teaser-controls .kicker {display:none}
+  .studio .teaser-controls h3 {font-size:31px;margin:0 0 4px}
+  .studio .teaser-controls .timeline {height:70px}
+  .studio .nudge {margin-top:7px}
+}
+@media(max-width:850px){
+  .drawer .release-switcher {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 9px}
+  .switch-current {width:auto;gap:8px;padding:4px}
+  .switch-current .switch-art {width:44px;height:48px}
+  .switch-copy .release-id,.release-switcher .back {display:none}
+  .switch-current button {width:26px}
+  .switch-status {grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .switch-status .tag {font-size:12px}
+  .switch-status .tag::before {height:6px;width:6px}
+  #switch-menu {top:min(var(--anchor-y),22dvh);max-height:74dvh}
+}
+@media(max-width:400px){
+  .drawer .release-switcher {column-gap:5px}
+  .switch-current {gap:5px}
+  .switch-current .switch-art {width:36px;height:42px}
+  .switch-copy .mono {font-size:10px;letter-spacing:0}
+  .switch-copy .qualifier {display:none}
+  .switch-current button {width:19px}
+}

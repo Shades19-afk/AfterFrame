@@ -6,6 +6,8 @@
 
 ## Prepare a release
 
+In **Plan**, **Checklist**, **Teaser Studio** or **Promote**, select the artwork or title to search all releases. Your releases appear first, followed by fictional samples. With the selector focused, use ← and → to switch or ↓ to search. Songs open in Teaser Studio and films open in Promote when you switch inside either promotion screen.
+
 1. Choose **Add my first release**. A title and date are enough to start. To explore without your own files, open *Residual Frequencies* and try **Use sample cover** on its checklist.
 2. In **Plan**, review the next milestone or open the full roadmap. Tasks follow your release date until you set their own dates. You can rename, skip, restore or tick them off. A missed date leaves the task open. Download an **.ics** snapshot of open tasks for your calendar.
 3. In **Checklist**, add artwork, a finished song or film, and credits. Compare the original and cropped artwork, drag the preview or adjust it with the keyboard. Download a JPG or explicitly use the copy. **Restore original** returns to the first image. Enlarging a small crop cannot recover lost detail.
@@ -16,6 +18,8 @@ Song suggestions include optional playlist pitching and distributor lead time. S
 ![A song roadmap with editable milestones](afterframe/screenshots/roadmap.png)
 
 ## Make promotional material
+
+Choose or replace the finished WAV or MP3 in that song’s **Checklist**. Teaser Studio uses this file and remembers the excerpt position and promo format per release. Studio Radio has its own playback controls. Download a finished video before switching releases, or use **Stop** to cancel an active recording.
 
 | Format | Output | Availability |
 | --- | --- | --- |

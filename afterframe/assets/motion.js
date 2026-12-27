@@ -502,6 +502,14 @@ window.afterframeMotion = (() => {
     return true;
   }
 
+  function switchRelease(from) {
+    if (!enabled()) return;
+    const target = one('.switch-current .switch-art');
+    if (!carry(from, target, 315)) mask(target, 0, 255);
+    words(one('.detail-title h2'), 45);
+    resetDepth();
+  }
+
   function detail(from, changed, approved) {
     if (!enabled()) return;
     const target = detailArt();
@@ -707,5 +715,5 @@ window.afterframeMotion = (() => {
     delete root.dataset.opening;
     one('#opening')?.remove();
   }
-  return {entrance, artwork, deskArt, detailArt, detail, back, catalog, theme, listening, minimize, orbits, feature};
+  return {entrance, artwork, deskArt, detailArt, detail, switchRelease, back, catalog, theme, listening, minimize, orbits, feature};
 })();

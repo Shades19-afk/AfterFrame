@@ -116,11 +116,12 @@ const releasePlan=(()=>{
           break;
         case 'calendar':downloadCalendar(r);break;
         case 'edit':edit(item,task);break;
-        case 'cancel':restore(task.id);break;
+        case 'cancel':if(canLeaveWorkspace())restore(task.id);break;
         case 'suggest':
           button.form.elements.due.value=task.suggested;
           button.form.dataset.fixed='false';break;
         case 'skip':
+          if(!canLeaveWorkspace())return;
           save(task,{skip:!task.skip,done:false},task.skip?'Task restored.':'Task skipped.');
           restore(task.id);break;
       }
@@ -140,7 +141,8 @@ const releasePlan=(()=>{
     };
     root.onkeydown=e=>{
       if(e.key==='Escape'&&e.target.closest('form')){
-        e.preventDefault();e.stopPropagation();restore(taskFor(e.target.closest('li')).id);
+        e.preventDefault();e.stopPropagation();
+        if(canLeaveWorkspace())restore(taskFor(e.target.closest('li')).id);
       }
     };
   }

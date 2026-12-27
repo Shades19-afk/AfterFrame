@@ -45,7 +45,7 @@ const projectFiles=(()=>{
     b.disabled=true;b.textContent='Preparing…';
     try{
       const {title,artist,type,date,credits,notes,released,roadmap,info}=r;
-      const record={title,artist,type,date,credits,notes,released,roadmap,info};
+      const record={title,artist,type,date,credits,notes,released,roadmap,info,promotion:r.promotion};
       const files={},parts=[];
       const snapshot=JSON.stringify(r);
       for(const slot of slots){
@@ -71,6 +71,7 @@ const projectFiles=(()=>{
       type:raw.type,artist:text(raw.artist,80),credits:text(raw.credits),notes:text(raw.notes),
       released:raw.released===true,sample:false,info:info(raw.info||{}),cover:null,media:null};
     if(byId(result.id))throw Error();
+    if(raw.promotion)result.promotion=promoKit.settings(raw);
     if(raw.roadmap){
       result.roadmap={};
       for(const {id} of releasePlan.schedule(result)){
