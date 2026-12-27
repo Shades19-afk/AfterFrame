@@ -1,0 +1,102 @@
+/* The roadmap belongs to the release, alongside its notes and credits. */
+#roadmap {border-block:1px solid var(--rule);margin-top:20px;padding:18px 0 4px}
+.road-head,#roadmap li,#roadmap li>label,.road-link,.task-edit>div {
+  display:flex;align-items:center;gap:12px
+}
+.road-head,#roadmap li {justify-content:space-between}
+.road-head {flex-wrap:wrap;gap:6px}
+.road-head h3 {margin:0}
+.road-head span,#roadmap small {font-size:13px;color:var(--soft)}
+#roadmap .small {margin:6px 0}
+#roadmap ol {margin:0;padding:0;list-style:none}
+#roadmap li {border-bottom:1px solid var(--rule);padding:7px 0}
+#roadmap li>label {cursor:pointer;min-height:48px;flex:1;min-width:0}
+#roadmap input[type=checkbox] {margin:0;width:21px;height:21px;accent-color:var(--focus);flex:none}
+#roadmap strong {font-size:16px;letter-spacing:-.02em}
+#roadmap small {display:block;line-height:1.45}
+#roadmap [data-state=Overdue] b {color:var(--alert)}
+#roadmap [data-state=Today] b {color:var(--focus)}
+#roadmap [data-state=Done] b {color:var(--ok)}
+#roadmap :is([data-state=Done],[data-state=Skipped]) strong {color:var(--soft);text-decoration:line-through}
+#roadmap button {min-height:44px;min-width:44px;font-size:14px;font-weight:650}
+#roadmap button:not(.btn),.road-guide a {color:var(--focus);text-decoration:underline;text-underline-offset:4px}
+#roadmap .road-link {text-decoration:none}
+.road-link[aria-expanded] svg {transform:rotate(90deg)}
+.road-link[aria-expanded=true] svg {transform:rotate(-90deg)}
+.road-guide {padding-bottom:12px}
+.road-guide a {font-weight:650}
+.task-edit {width:100%;padding:10px 0;gap:8px}
+.task-edit>div {flex-wrap:wrap;gap:10px 18px}
+.task-edit button:last-child {margin-left:auto}
+@media(max-width:690px){
+  #roadmap li,#roadmap li>label {gap:9px}
+  #roadmap strong {font-size:15px}
+  .task-edit>div {gap:10px}
+}
+
+.art-tools,.copy-buttons,.crop-heading {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.art-tools {margin-top:12px}
+#art-editor {
+  background:var(--paper);color:var(--ink);padding:clamp(16px,3vw,30px);width:min(680px,96vw);
+  max-height:94dvh;margin:auto;border:1px solid var(--rule);border-radius:6px;overscroll-behavior:contain
+}
+#art-editor::backdrop {background:#101313ad}
+.crop-heading {justify-content:space-between;flex-wrap:nowrap}
+.crop-heading h2 {font-size:clamp(23px,4vw,36px);margin-top:4px}
+.crop-grid {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-block:18px}
+.crop-grid figure {min-width:0;margin:0}
+.crop-grid figure>div {background:var(--well);height:min(30dvh,39vw,265px);display:grid;place-items:center;overflow:hidden}
+.crop-grid img,.crop-grid canvas {width:100%;height:100%;min-height:0;object-fit:contain}
+.crop-grid canvas {touch-action:none;cursor:grab}
+.crop-grid figcaption {font:500 12px/1.5 var(--mono);margin-top:6px;color:var(--soft)}
+.crop-sliders label {display:grid;grid-template-columns:6em 1fr 3.5em;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.crop-sliders input {width:100%;min-width:0;height:44px;accent-color:var(--focus);cursor:pointer}
+.crop-sliders output {text-align:right;font:500 13px var(--mono)}
+.crop-warning {color:var(--warning);line-height:1.45;font-size:14px}
+.copy-buttons {margin-top:16px}
+.copy-buttons .primary {margin-left:auto}
+#art-editor button,.art-tools button {min-height:44px}
+@media(max-width:490px){
+  .copy-buttons .primary {flex-basis:100%}
+  .copy-buttons button {flex:auto;font-size:13px;padding-inline:8px}
+  .art-tools .btn {font-size:13px;padding-inline:8px;white-space:normal}
+}
+
+.promo-picker {display:flex;gap:5px;margin:0 auto 16px;border-bottom:1px solid #697778}
+.promo-picker button {
+  min-height:44px;padding:0 clamp(8px,2vw,26px);color:#c7ceca;font-weight:650;
+  font-size:14px;border-bottom:3px solid transparent
+}
+.promo-picker button[aria-pressed=true] {color:#fff8ed;border-color:#ff9a7e}
+.promo-print {display:grid;flex:1;grid-template-columns:1fr 1fr;background:#222b2c;border-radius:4px}
+.promo-print>div:first-child {display:grid;place-items:center;background:#0e1314;min-width:0;padding:20px}
+#promo-preview {max-height:max(310px,calc(100dvh - 340px));width:100%;object-fit:contain}
+.promo-print>div+div {align-self:center;padding:clamp(18px,3vw,46px)}
+.promo-print h3 {font-size:clamp(30px,3.8vw,62px);letter-spacing:-.054em;line-height:1.04;margin:14px 0}
+.promo-print p {color:#d6dedb;line-height:1.5;margin:12px 0}
+.promo-print .btn.primary {background:#ff9a7e;color:#121718;border-color:transparent;min-height:46px;margin-top:12px}
+.promo-print .btn.primary:enabled:hover {background:#ffb199}
+@media(max-width:690px){
+  .promo-print {grid-template-columns:minmax(0,1fr)}
+  .promo-picker {margin-bottom:10px}
+  .promo-picker button {font-size:13px}
+  #promo-preview {max-height:42dvh}
+}
+
+.more-info summary {min-height:44px;padding:10px 0;font-weight:650;cursor:pointer}
+.more-info summary span {font-weight:450;font-size:14px;color:var(--soft)}
+.more-info .form-grid {margin-top:7px}
+.form-grid:has([name=type] option[value=Film]:checked) .music-only {display:none}
+.panel.more-info {padding-block:8px}
+.more-info dl {margin:9px 0}
+.more-info dt {color:var(--soft);font-size:13px}
+.more-info dd {margin:2px 0 10px;white-space:pre-wrap}
+.project-actions {display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.project-actions button,.restore-project {min-height:44px}
+.restore-project {margin-top:15px}
+#restore-status {font-size:14px;margin-top:6px}
+
+.more-info:not([open])>:not(summary) {display:none}
+.plan #roadmap {border-top:0;margin-top:0;padding-top:10px}
+#roadmap [data-task=edit] {margin-left:auto}
+#roadmap .task-edit {min-width:0}

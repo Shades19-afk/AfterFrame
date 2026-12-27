@@ -1,5 +1,10 @@
 // The media graph outlives desk, gallery and inspector renders.
 function createStudioRadio(){
+  // A station exclusive has no release record or user-owned files.
+  const redline={
+    id:'AF-R01',title:'Redline',artist:'AFTERFRAME · OpenAI Sound',
+    art:'assets/redline.svg',media:{src:'assets/redline.mp3',duration:54}
+  };
   const player = new Audio();
   player.preload = 'none';
   const room = $('#listening');
@@ -78,7 +83,8 @@ function createStudioRadio(){
     if(total.textContent!==clock(length))total.textContent=clock(length);
   }
   function levels(){
-    const value=muted?0:volume;
+    // Match the bundled -18.5 LUFS demo. Keep user masters and the analyser untouched.
+    const value=muted?0:volume*(current===redline?10**(-3.4/20):1);
     player.muted=muted;
     if(gain)gain.gain.setTargetAtTime(value,context.currentTime,.012);
     else player.volume=value;
@@ -125,11 +131,15 @@ function createStudioRadio(){
     const key=r?.media.key||r?.media.src;
     if(key!==sourceKey||current?.id!==r?.id)unload();
     sourceKey=key;
+    const changeLevel=(current===redline)!==(r===redline);
     current=r;
+    if(changeLevel)levels();
   }
   function sync(){
     tracks=data.filter(r=>r.type==='Song'&&(r.media?.key||r.media?.src)).sort(byDate);
-    choose(tracks.find(r=>r.id===current?.id)||tracks.find(r=>!past(r))||tracks[0]);
+    const first=tracks.find(r=>!past(r))||tracks[0]||redline;
+    tracks.splice(tracks.indexOf(first)+1,0,redline);
+    choose(tracks.find(r=>r.id===current?.id)||first);
     if(room.open)queue();
   }
   async function play(){
@@ -161,7 +171,7 @@ function createStudioRadio(){
     }catch{
       if(ticket!==intent)return;
       unload();
-      message.textContent='Playback failed. Check the song file in the release checklist.';
+      message.textContent=current===redline?'Could not load Redline. Check your connection and try again.':'Playback failed. Check the song file in the release checklist.';
       if(!room.open)notify(message.textContent);
       refresh();
     }
@@ -188,7 +198,7 @@ function createStudioRadio(){
     }
     for(const button of $$('[data-radio=toggle],[data-radio=track]')){
       const id=button.dataset.track;
-      const track=id?byId(id):current;
+      const track=id?tracks.find(r=>r.id===id):current;
       const selected=!!track&&track.id===current?.id;
       const live=selected&&active;
       button.classList.toggle('broadcast',live);
