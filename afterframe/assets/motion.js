@@ -584,9 +584,23 @@ window.afterframeMotion = (() => {
     const radius = Math.ceil(Math.hypot(Math.max(x, innerWidth-x), Math.max(y, innerHeight-y)))+1;
     const origin = x+'px '+y+'px';
     const circle = r => 'circle('+r+'px at '+origin+')';
-    const transition = themeChange = document.startViewTransition(() => {
-      root.classList.add('changing-theme');
+    // A cold compositor can hold the old snapshot for over a second. Give
+    // the selection priority. A skipped transition still invokes its callback.
+    let applied = false;
+    const apply = () => {
+      if (applied) return;
+      applied = true;
+      clearTimeout(deadline);
       change();
+    };
+    const deadline = setTimeout(() => {
+      transition.skipTransition();
+      apply();
+    }, 160);
+    const transition = themeChange = document.startViewTransition(() => {
+      if (applied) return;
+      root.classList.add('changing-theme');
+      apply();
     });
     transition.ready.then(() => {
       if (!enabled() || themeChange!==transition) return;

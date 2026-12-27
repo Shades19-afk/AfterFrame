@@ -18,9 +18,8 @@
 .radio-toggle {justify-content:center;flex:none}
 .radio-mini .radio-toggle {height:44px;width:44px;position:relative;color:white;border-radius:50%}
 .micro-vinyl {
-  position:absolute;inset:4px;border-radius:50%;background:
-   repeating-radial-gradient(circle,#18181b40 0 1px,#ffffff0b 1px 2px),
-   conic-gradient(#101113,#606059 10%,#141414 23%,#090a09 52%,#595957 61%,#161618 75%,#101113);
+  position:absolute;inset:4px;border-radius:50%;
+  background:#18181b url(grooves.webp) center/cover;
   box-shadow:0 1px 3px #0004,inset 0 0 0 1px #8886;
 }
 .micro-vinyl::before {content:"";position:absolute;inset:26%;border-radius:50%;background:var(--signal)}

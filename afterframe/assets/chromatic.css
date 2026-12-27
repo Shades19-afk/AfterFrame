@@ -4,37 +4,37 @@
   --paper:#F5F1E8; --stone:#E3DACC; --ink:#242A26; --accent:#BC7057;
   --surface:#FFFDF7; --soft:#54554B; --control:#888172; --alert:#A43D29;
   --ok:#206746; --warning:#805417; --focus:#913E29; --night:#191E1B;
-  --signal:#FFA586; --light-a:#DB9C72; --light-b:#E9C8A8;
+  --signal:#FFA586; --beam:.12; --light-strip:0%;
 }
 :root[data-atmosphere="obsidian"] {
   --paper:#101113; --stone:#25282C; --ink:#F1EADF; --accent:#C5A477;
   --surface:#1B1D20; --soft:#C0BBB2; --control:#817C75; --alert:#FFA28C;
   --ok:#89DBAF; --warning:#E4C181; --focus:#E0BB89; --night:#0B0C10;
-  --signal:#E5C08F; --light-a:#A0825D; --light-b:#595357;
+  --signal:#E5C08F; --beam:.42; --light-strip:20%;
 }
 :root[data-atmosphere="aurora"] {
   --paper:#101C30; --stone:#214E63; --ink:#DDF5EC; --accent:#6BD6B4;
   --surface:#142B41; --soft:#B6D9DB; --control:#679297; --alert:#FFAC9F;
   --ok:#80EAC5; --warning:#FFCD87; --focus:#79EECE; --night:#06192A;
-  --signal:#7CF3D2; --light-a:#28DFB1; --light-b:#57A7FF;
+  --signal:#7CF3D2; --beam:.24; --light-strip:40%;
 }
 :root[data-atmosphere="opal"] {
   --paper:#F2EAF7; --stone:#C7DDF8; --ink:#322B49; --accent:#A95091;
   --surface:#FFFBFF; --soft:#58516C; --control:#80728B; --alert:#A52A50;
   --ok:#146451; --warning:#804519; --focus:#8D3479; --night:#261E39;
-  --signal:#F3A4D9; --light-a:#F5ABD7; --light-b:#7DBBFF;
+  --signal:#F3A4D9; --beam:.43; --light-strip:60%;
 }
 :root[data-atmosphere="cherry"] {
   --paper:#26101C; --stone:#552339; --ink:#F6E4E8; --accent:#E6A1B7;
   --surface:#381926; --soft:#E8BDCD; --control:#B2788B; --alert:#FFA798;
   --ok:#9ADFC2; --warning:#FDC98F; --focus:#F6A5C1; --night:#1F0916;
-  --signal:#FFB1CD; --light-a:#BE4667; --light-b:#7C3D5A;
+  --signal:#FFB1CD; --beam:.22; --light-strip:80%;
 }
 :root[data-atmosphere="holographic"] {
   --paper:#DFE7EF; --stone:#D7BFE8; --ink:#30354B; --accent:#6552A8;
   --surface:#F7FAFF; --soft:#4B5066; --control:#746E89; --alert:#992744;
   --ok:#105B4D; --warning:#743C1D; --focus:#574397; --night:#1D2035;
-  --signal:#CEB7FF; --light-a:#75E2EA; --light-b:#E294C0;
+  --signal:#CEB7FF; --beam:.39; --light-strip:100%;
 }
 :root[data-atmosphere] {
   --panel:color-mix(in srgb,var(--paper) 45%,var(--surface));
@@ -43,34 +43,10 @@
   --rule:color-mix(in srgb,var(--ink) 23%,var(--paper));
   --track:color-mix(in srgb,var(--ink) 19%,var(--panel));
   --primary-hover:color-mix(in srgb,var(--ink) 85%,var(--accent));
-  --ambient:radial-gradient(ellipse 72% 50% at 92% 3%,var(--light-b),transparent 90%);
-  --beam:.12;
+  /* The six light fields share a strip. Switching the crop avoids both a
+     network request and cold gradient compilation during a transition. */
+  --ambient:url(ambient.webp) var(--light-strip) center/600% 100% no-repeat;
 }
-:root[data-atmosphere=obsidian] {
-  --ambient:linear-gradient(115deg,transparent 35%,#ccb58722,transparent 68%);
-  --beam:.42;
-}
-:root[data-atmosphere=aurora] {
-  --ambient:radial-gradient(ellipse 50% 27% at 68% 10%,var(--light-a),transparent),
-    linear-gradient(123deg,transparent 42%,#45ecc573 56%,#4773e298 68%,transparent 85%);
-  --beam:.24;
-}
-:root[data-atmosphere=opal] {
-  --ambient:radial-gradient(ellipse 50% 36% at 12% 32%,var(--light-a),transparent),
-    radial-gradient(ellipse 55% 60% at 78% 5%,var(--light-b),transparent),linear-gradient(145deg,transparent 52%,#fff 70%,transparent);
-  --beam:.43;
-}
-:root[data-atmosphere=cherry] {
-  --ambient:radial-gradient(ellipse 65% 76% at 0 35%,#8c254e,transparent),linear-gradient(-40deg,#763348,transparent 53%);
-  --beam:.22;
-}
-:root[data-atmosphere=holographic] {
-  --ambient:linear-gradient(122deg,transparent 20%,#fff9 30%,var(--light-a) 40%,#f9f5ce 48%,#e5b1dd 56%,#aeaff7 64%,transparent 78%);
-  --beam:.39;
-}
-/* Keep the live desk laid out and keyboard accessible. Until the aperture
-   opens, its pixels are completely occluded by the opaque film gate. */
-#opening:not([hidden],.projecting) ~ #app,body:has(#opening:not([hidden],.projecting)) #light {opacity:0}
 html {background:var(--paper)}
 body {background:transparent;isolation:isolate}
 #light {position:fixed;inset:-5%;z-index:-1;pointer-events:none;background:var(--ambient);opacity:var(--beam)}
@@ -98,7 +74,7 @@ body {background:transparent;isolation:isolate}
   background:var(--room);
 }
 .edition {
-  background:radial-gradient(ellipse at 25% 100%,color-mix(in srgb,var(--accent) 9%,transparent),transparent 62%),var(--room);
+  background:url(print.webp) var(--light-strip) center/600% 100% no-repeat,var(--room);
 }
 .edition-index::before,.hero-copy .kicker::before,.edition .listen-work,.listen-work:hover,.listen-work.broadcast,
 .transport-row .radio-toggle,.summary-pane .launch:enabled {background:var(--signal);color:#121418}
@@ -108,23 +84,23 @@ body {background:transparent;isolation:isolate}
 #listening {background:transparent}
 .room-fill {
   position:fixed;inset:0;pointer-events:none;z-index:-2;
-  background:radial-gradient(ellipse at 25% 40%,color-mix(in srgb,var(--light-a) 12%,transparent),transparent 64%),var(--room);
+  background:url(room.webp) var(--light-strip) center/600% 100% no-repeat,var(--room);
 }
 #listening :focus-visible {outline-color:var(--signal)}
 #listening input {accent-color:var(--signal)}
 #radio-seek {background-image:linear-gradient(to right,var(--signal) var(--elapsed),#efeee960 var(--elapsed))}
 .transport-row .radio-toggle:hover {background:#fff5ed}
 
-/* Swatches share the same cut as the overlapping frames of the wordmark. */
-:root[data-atmosphere=porcelain] .theme-btn,[data-palette=porcelain] {--sample:linear-gradient(129deg,#F5F1E8 0 26%,#E3DACC 27% 48%,#BC7057 49% 69%,#242A26 70%)}
-:root[data-atmosphere=obsidian] .theme-btn,[data-palette=obsidian] {--sample:linear-gradient(129deg,#101113 0 26%,#25282C 27% 48%,#C5A477 49% 69%,#F1EADF 70%)}
-:root[data-atmosphere=aurora] .theme-btn,[data-palette=aurora] {--sample:linear-gradient(129deg,#101C30 0 26%,#214E63 27% 48%,#6BD6B4 49% 69%,#DDF5EC 70%)}
-:root[data-atmosphere=opal] .theme-btn,[data-palette=opal] {--sample:linear-gradient(129deg,#F2EAF7 0 26%,#C7DDF8 27% 48%,#A95091 49% 69%,#322B49 70%)}
-:root[data-atmosphere=cherry] .theme-btn,[data-palette=cherry] {--sample:linear-gradient(129deg,#26101C 0 26%,#552339 27% 48%,#E6A1B7 49% 69%,#F6E4E8 70%)}
-:root[data-atmosphere=holographic] .theme-btn,[data-palette=holographic] {--sample:linear-gradient(129deg,#DFE7EF 0 26%,#D7BFE8 27% 48%,#6552A8 49% 69%,#30354B 70%)}
+/* Six 108px prints in one strip, ordered like the selector. */
+:root[data-atmosphere=porcelain] .theme-btn,[data-palette=porcelain] {--sample:0%}
+:root[data-atmosphere=obsidian] .theme-btn,[data-palette=obsidian] {--sample:20%}
+:root[data-atmosphere=aurora] .theme-btn,[data-palette=aurora] {--sample:40%}
+:root[data-atmosphere=opal] .theme-btn,[data-palette=opal] {--sample:60%}
+:root[data-atmosphere=cherry] .theme-btn,[data-palette=cherry] {--sample:80%}
+:root[data-atmosphere=holographic] .theme-btn,[data-palette=holographic] {--sample:100%}
 .theme-btn,.top-actions .theme-btn {background:var(--panel);border-color:var(--control)}
 .swatch {
-  display:block;flex:none;width:27px;height:27px;background:var(--sample);border-radius:50%;
+  display:block;flex:none;width:27px;height:27px;background:var(--accent) url(swatches.webp) var(--sample) center/600% 100% no-repeat;border-radius:50%;
   box-shadow:inset 0 0 0 1px #41384c44,0 1px 2px #10111318;
 }
 .theme-btn .swatch {width:23px;height:23px}
