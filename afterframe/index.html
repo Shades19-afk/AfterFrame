@@ -15,6 +15,15 @@
     document.querySelector('meta[name="theme-color"]').content = atmospheres[id][2];
   }
   try {
+    // Only the first visit has a predictable featured cover.
+    if (localStorage.getItem('afterframe.v1') === null) {
+      const cover = document.createElement('link');
+      cover.rel = 'preload';
+      cover.as = 'image';
+      cover.href = 'assets/frequency.webp';
+      cover.fetchPriority = 'high';
+      document.head.append(cover);
+    }
     const saved = localStorage.getItem('afterframe.atmosphere');
     const legacy = localStorage.getItem('afterframe.theme');
     const id = Object.hasOwn(atmospheres, saved) ? saved : legacy === 'dark' ? 'obsidian' : 'porcelain';

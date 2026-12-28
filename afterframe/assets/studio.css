@@ -568,7 +568,8 @@ audio.file-preview {height:54px}
   .nudge button {font-size:12px}
   .teaser-controls .timeline {height:70px}
   .studio .teaser-controls>p {display:block;font-size:14px;margin-bottom:12px}
-  .teaser-controls .kicker {display:block;margin-bottom:6px}
+  .teaser-controls .kicker {display:none}
+  .teaser-controls h3 {display:block;font-size:24px;margin:0 0 6px}
 }
 @media(max-width:385px){
   .drawer-bottom .wrap .btn {font-size:12px;padding-inline:4px}
@@ -613,3 +614,25 @@ audio.file-preview {height:54px}
 }
 .drawer-bottom:not(:has(#local-only)) .wrap {padding-bottom:calc(8px + env(safe-area-inset-bottom))}
 .drawer-bottom .btn {min-height:44px}
+
+/* Keep the first release and its action together on narrow screens. */
+@media(max-width:480px){
+  .gallery-view .welcome {gap:5px;padding-bottom:8px}
+  .gallery-view .welcome .mono {display:none}
+  .gallery-view .welcome h1 {margin-top:0}
+  .gallery-view .welcome p {margin-top:4px;font-size:14px}
+  .gallery-view .filters {margin-top:2px;gap:4px;padding-bottom:8px}
+  .gallery-view #release-rows {padding-top:10px}
+  .edition {--edge:15px}
+  .edition.work .work-print {aspect-ratio:2.1}
+  .edition-browse {top:calc((100vw - 2 * var(--gutter)) / 2.1 - 74px)}
+  .edition .work-name,.edition .work-name[data-length=medium] {font-size:clamp(36px,10vw,46px);margin:7px 0}
+  .edition-info {margin-top:6px}
+  .edition .work-open {padding-bottom:11px}
+}
+@media(min-width:365px) and (max-width:420px){
+  .filters .seg {flex:1 1 auto;gap:5px;width:auto;justify-content:space-between}
+  .filters .seg span,.filters .view-switch button span {display:none}
+  .filters .seg button {font-size:13px}
+  .filters .view-switch {order:0;width:auto}
+}

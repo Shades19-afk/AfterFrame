@@ -1,6 +1,7 @@
 // The workspace catalog is independent of the desk's filters and selection.
 const releaseSwitcher=(()=>{
-  const catalog=()=>[...data].sort((a,b)=>Number(isSample(a))-Number(isSample(b))||byDate(a,b));
+  const catalog=()=>[...data].sort(catalogOrder);
+  const group=r=>r.released?'Published':overdue(r)?'Overdue':'Upcoming';
   const origin=r=>isSample(r)?'Fictional sample':'Your release';
   const readiness=r=>checks(r).filter(c=>c.ok).length+'/3 checks';
   function art(r){
@@ -48,12 +49,12 @@ const releaseSwitcher=(()=>{
       const rows=all.filter(r=>[r.title,r.artist,r.id,r.type,origin(r)].join(' ').toLowerCase().includes(query));
       $('[role=status]',dialog).textContent=rows.length+' matching releases';
       list.innerHTML=rows.map((r,i)=>`
-        ${!i||isSample(rows[i-1])!==isSample(r)?`<div class="mono">${isSample(r)?'Fictional samples':'Your releases'}</div>`:''}
+        ${!i||group(rows[i-1])!==group(r)?`<div class="mono">${group(r)}</div>`:''}
         <button data-release="${esc(r.id)}" aria-current="${selected===r.id}">
           ${art(r)}
-          <span><span class="sr-only">${origin(r)} </span><strong>${esc(r.title)}</strong>
+          <span><strong>${esc(r.title)}</strong>
             <small>${esc(r.artist||'Independent')} · ${fmt(r.date)} · ${esc(r.id)}</small>
-            <small>${r.type} · ${readiness(r)} · ${r.released?'Published':state(r)+' · Unpublished'}</small>
+            <small>${origin(r)} · ${r.type} · ${readiness(r)} · ${r.released?'Published':state(r)+' · Unpublished'}</small>
           </span>${selected===r.id?icon('check'):''}
         </button>`).join('')||'<p>No matching releases</p>';
       list.scrollTop=0;

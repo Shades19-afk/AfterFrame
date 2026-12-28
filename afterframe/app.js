@@ -52,14 +52,37 @@ function validDate(value){
   const date=new Date(value+'T00:00:00Z');
   return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
 }
-let data,savedRecords,readError=false,sampleVersion=0;
+// Only bundled assets have URLs in storage. User files are IndexedDB references.
+const bundled=new Set([...seed().flatMap(r=>[r.art,r.cover?.src,r.media?.src]),sampleCover.src].filter(Boolean));
+function validCatalog(rows){
+  const ids=new Set(),keys=new Set();
+  function asset(a,image){
+    if(a==null)return true;
+    if(!a||typeof a.name!=='string'||typeof a.mime!=='string')return false;
+    if(!image&&a.width!=null&&(!Number.isInteger(a.width)||!Number.isInteger(a.height)))return false;
+    if(a.key){
+      if(typeof a.key!=='string'||keys.has(a.key)||a.src)return false;
+      keys.add(a.key);
+    }else if(!bundled.has(a.src))return false;
+    return image?Number.isInteger(a.width)&&a.width>0&&Number.isInteger(a.height)&&a.height>0:
+      Number.isFinite(a.duration)&&a.duration>0;
+  }
+  return Array.isArray(rows)&&rows.every(r=>{
+    if(!r||typeof r.id!=='string'||!r.id.trim()||ids.has(r.id))return false;
+    ids.add(r.id);
+    return typeof r.title==='string'&&r.title.trim()&&['Song','Film'].includes(r.type)&&
+      validDate(r.date)&&typeof r.credits==='string'&&(r.artist==null||typeof r.artist==='string')&&
+      (r.released==null||typeof r.released==='boolean')&&
+      (!r.art||bundled.has(r.art))&&asset(r.cover,true)&&asset(r.cover?.original,true)&&asset(r.media,false);
+  });
+}
+let data,savedRecords,readError=false,sampleVersion=0,conflict=false;
 try{
   const stored=localStorage.getItem(KEY);
   savedRecords=stored;
   sampleVersion=Number(localStorage.getItem(SAMPLE_VERSION));
   data=stored===null?seed():JSON.parse(stored);
-  if(!Array.isArray(data)||!data.every(r=>r&&typeof r.id==='string'&&typeof r.title==='string'&&
-    r.title.trim()&&['Song','Film'].includes(r.type)&&validDate(r.date)&&typeof r.credits==='string'))throw Error();
+  if(!validCatalog(data))throw Error();
   if(stored!==null){
     // Older workspaces already have fixed dates. Infer only the reset anchor,
     // never rewrite existing dates (including manually edited sample dates).
@@ -86,6 +109,8 @@ try{
   data=seed();
 }
 let view='desk',period='upcoming',statusFilter='All statuses',typeFilter='All types',query='',selected=null,tab='overview',lastFocus=null,teaser=null,toastTimer,storageError=readError;
+if(data.some(overdue)||data.every(r=>r.released))period='all';
+function overdue(r){return !r.released&&r.date<day()}
 function isSample(r){
   return r.sample===true&&Object.hasOwn(sampleOffsets,r.id);
 }
@@ -103,13 +128,13 @@ function deskIntro(){
     <div>
       <div class="mono muted">${intro?'Welcome to Afterframe':'Your workspace'}</div>
       <h1>Release desk<span>.</span></h1>
-      ${intro?`<p>Plan your song or film, check your files and make a 15-second song promo.</p>`:''}
+      ${intro?`<p>Plan a song or film, check files and make promo images or a 15-second song teaser.</p>`:''}
     </div>
     <div class="actions">
       ${btn(intro?'Add my first release':'New release','new','plus','primary')}
       ${intro?btn('Explore a sample release','explore','arrow','','data-id="AF-001"'):''}
     </div>
-    ${intro?`<small>Try a fictional sample or start your own. Files stay in this browser. Keep your originals.</small>
+    ${intro?`<small>Files stay in this browser. Keep your originals.</small>
       <button class="icon-btn dismiss" data-action="dismiss" aria-label="Dismiss introduction" title="Dismiss introduction">${icon('close')}</button>`:''}
   </div>`;
 }
@@ -160,10 +185,14 @@ async function delFile(key){memoryFiles.delete(key);if(urls.has(key)){URL.revoke
 function persist(){
   if(readError)return false;
   try{
+    if(localStorage.getItem(KEY)!==savedRecords){
+      conflict=storageError=true;
+      return false;
+    }
     const records=JSON.stringify(data);
     localStorage.setItem(KEY,records);
     savedRecords=records;
-    storageError=false;
+    conflict=storageError=false;
     // Commit the marker only after the catalog write succeeds. Retry on a later save.
     if(sampleVersion<catalogVersion){
       try{
@@ -175,7 +204,13 @@ function persist(){
   }catch{storageError=true;return false}
 }
 function notify(msg){
-  toastNode.dataset.transient=String(msg.startsWith('Checks updated.')||msg==='Release updated.'||msg==='Release created. Start with your cover.');if(storageError)msg+=" Changes are session only. Local records could not be read or saved.";clearTimeout(toastTimer);toastNode.innerHTML=`<div class="toast">${esc(msg)}</div>`;toastTimer=setTimeout(()=>toastNode.innerHTML='',4000)}
+  toastNode.dataset.transient=String(msg.startsWith('Checks updated.')||msg==='Release updated.'||msg==='Release created. Start with your cover.');
+  if(conflict)msg+=' Another tab changed the desk. Back up unsaved work here, then reload.';
+  else if(storageError)msg+=" Changes are session only. Local records could not be read or saved.";
+  clearTimeout(toastTimer);
+  toastNode.innerHTML=`<div class="toast">${esc(msg)}</div>`;
+  toastTimer=setTimeout(()=>toastNode.innerHTML='',storageError?9000:4000);
+}
 function coverSrc(r){return r.cover?.key&&urls.get(r.cover.key)||r.cover?.src||r.art||''}
 // Sample the local cover once per source. Prefer coloured midtones over
 // borders, highlights and type. Only the surrounding paper receives the tint.
@@ -212,13 +247,12 @@ document.addEventListener('load',event=>{
 },true);
 function checks(r){const c=r.cover,m=r.media, song=r.type==='Song';return [
 {title:'Cover artwork',ok:!!c&&(song?c.width===c.height&&c.width>=1000:c.width/c.height>=1.6&&c.width>=1000&&c.height>=560),detail:c?`${c.width} × ${c.height} px · ${song?'square, at least 1,000 px':'landscape, at least 1,000 × 560 px and 1.6∶1'}`:`Upload ${song?'square cover art (1,000 px minimum)':'landscape artwork (1,000 × 560 px minimum, ratio ≥ 1.6)'}.`},
-{title:song?'Finished song':'Finished film',ok:!!m&&Number.isFinite(m.duration)&&(song?m.mime?.startsWith('audio/')&&m.duration>=15:m.mime?.startsWith('video/')&&m.duration>0&&m.width>=640),detail:m?`${preciseSec(Math.floor((m.duration||0)*10)/10)} duration${m.width?` · ${m.width} × ${m.height} px`:''} · ${song?'minimum 15 seconds':'minimum 640 px width'}`:`Upload a readable ${song?'audio':'video'} file.`},
+{title:song?'Finished song':'Finished film',ok:!!m&&Number.isFinite(m.duration)&&(song?m.mime?.startsWith('audio/')&&m.duration>=15&&m.duration<=1200:m.mime?.startsWith('video/')&&m.duration>0&&m.width>=640),detail:m?`${preciseSec(Math.floor((m.duration||0)*10)/10)} duration${m.width?` · ${m.width} × ${m.height} px`:''} · ${song?'minimum 15 seconds':'minimum 640 px width'}`:`Upload a readable ${song?'audio':'video'} file.`},
 {title:'Credits',ok:!!r.credits?.trim(),detail:r.credits?.trim()?'Credits added.':'Add a name and role, even if you worked alone.'}
 ]}
 function state(r){if(r.released)return 'Released';const c=checks(r);if(c.every(x=>x.ok))return 'Ready';return !r.cover&&!r.media&&!r.credits?.trim()?'Draft':'Needs checks'}
-const overdue=r=>!r.released&&r.date<day();
 function deadlineNotice(){
-  const late=data.filter(overdue).sort((a,b)=>Number(isSample(a))-Number(isSample(b))||byDate(a,b));
+  const late=data.filter(overdue).sort(byDate);
   if(!late.length)return '';
   const r=late[0];
   return `<div class="deadline">
@@ -232,7 +266,7 @@ function nextAction(r){
   if(i===1)return r.type==='Song'?'Choose audio':'Choose video';
   if(i===2)return 'Add credits';
   if(overdue(r))return 'Review date';
-  return r.type==='Song'?'Create promo':'Review release';
+  return 'Create promo';
 }
 function past(r){return r.released||r.date<day()}
 function tag(r){
@@ -273,29 +307,33 @@ function filtered(scope=period){
     (statusFilter==='All statuses'||(statusFilter==='Overdue'?overdue(r):state(r)===statusFilter))&&
     (typeFilter==='All types'||r.type===typeFilter)&&
     `${r.title} ${r.artist} ${r.id}`.toLowerCase().includes(term)
-  ).sort((a,b)=>scope==='past'?byDate(b,a):byDate(a,b));
+  ).sort(catalogOrder);
 }
 function btn(label,action,i,cls='',extra=''){return `<button class="btn ${cls}" data-action="${action}" ${extra}>${i?icon(i,15):''}${label}</button>`}
 function byDate(a,b){return a.date.localeCompare(b.date)}
+// ISO dates put missed deadlines before today and future dates. Keep ties stable.
+function catalogOrder(a,b){
+  return Number(!!a.released)-Number(!!b.released)||(a.released?byDate(b,a):byDate(a,b));
+}
 function spotlight(r){
   const results=checks(r),n=results.filter(c=>c.ok).length;
   const issue=results.findIndex(c=>!c.ok),src=coverSrc(r);
   const days=Math.round((Date.parse(r.date)-Date.parse(day()))/86400000);
   const problem=issue===0&&r.cover?`${r.type==='Song'?'Square':'Landscape'} artwork required. Detected ${r.cover.width} × ${r.cover.height} px.`:
     issue>=0?instruction(r,issue):'Cover, finished file and credits checked.';
-  const label=nextAction(r);
-  return `<article class="hero">
+  const label=issue<0&&r.released?'Create promo':nextAction(r);
+  return `<article class="hero" data-id="${esc(r.id)}">
     <div class="hero-visual">${src?`<img class="hero-art" data-art="${esc(r.id)}" alt="" src="${esc(src)}">`:`<div class="hero-art placeholder">${icon(r.type==='Song'?'music':'film',36)}</div>`}
     </div><div class="hero-copy">
-      <div class="mono kicker">${isSample(r)?'Sample':'Next release'} / ${esc(r.id)}</div>
+      <div class="mono kicker">${isSample(r)?'Sample':'Your release'} / ${esc(r.id)}</div>
       <h2>${esc(r.title)}</h2>
       ${tag(r)}
       <p>${problem}</p>
       ${btn(label,'inspect','arrow','inverse',`data-id="${esc(r.id)}"`)}
     </div>
     <div class="countdown">
-      <span class="mono">${days===1?'Day':'Days'} to release</span>
-      <strong>${String(days).padStart(2,'0')}</strong>
+      <span class="mono">${r.released?'Published':days<0?'Days overdue':days===1?'Day to release':'Days to release'}</span>
+      ${r.released?'':`<strong>${String(Math.abs(days)).padStart(2,'0')}</strong>`}
       <time class="mono" datetime="${r.date}">${fmt(r.date)}</time>
       <span class="mono">0${n} / 03 checks</span>
     </div>
@@ -367,33 +405,22 @@ window.addEventListener('resize',closePalette);
 function wordmark(action){
   return `<button class="brand" data-action="${action}" aria-label="Afterframe release desk"><img src="assets/favicon.svg" alt="">AFTERFRAME<span>.</span></button>`;
 }
-function deskNav(upcoming){
-  const own=data.filter(r=>!isSample(r)&&!r.released).sort(byDate);
-  const release=own[0]||upcoming[0]||data[0];
-  const songs=upcoming.filter(x=>x.type==='Song');
-  const song=own.find(r=>r.type==='Song'&&checks(r).every(c=>c.ok))||own.find(r=>r.type==='Song')||songs.find(x=>checks(x).every(c=>c.ok))||songs[0]||data.find(x=>x.type==='Song');
-  const route=(r,which,label)=>r?`<button data-action="jump" data-value="${which}" data-default-id="${esc(r.id)}" data-id="${esc(r.id)}" title="${label} · ${esc(r.title)}">${label}</button>`:'';
+function deskNav(){
   return `<nav class="top-actions" aria-label="Workspace">
     <button data-action="desk" ${view==='desk'?'aria-current="page"':''}>Release desk</button>
-    ${route(release,'preflight','Checklist')}
-    ${route(song,'teaser','Teaser Studio')}
+    <button data-action="jump" data-value="preflight">Checklist</button>
+    <button data-action="jump" data-value="teaser">Promote</button>
     ${themeButton()}
     <button class="help" data-action="guide" aria-label="How it works" title="How it works">${icon('help',18)}</button>
   </nav>`;
 }
 
 // Keep the desk shortcuts aligned with the release the artist is working on.
-function syncDeskShortcuts(featured){
-  const canPromote=featured&&(featured.type==='Song'||checks(featured).every(c=>c.ok));
+function syncDeskShortcuts(target){
   for(const button of $$('.top-actions [data-action=jump]')){
-    const checklist=button.dataset.value==='preflight';
-    const target=catalogView==='gallery'?featured:byId(button.dataset.defaultId);
-    button.hidden=!target||(!checklist&&target.type==='Film'&&!canPromote);
-    if(button.hidden)continue;
-    const label=checklist?'Checklist':target.type==='Song'?'Teaser Studio':'Promote';
-    button.dataset.id=target.id;
-    button.textContent=label;
-    button.title=label+' · '+target.title;
+    button.disabled=!target;
+    button.dataset.id=target?.id||'';
+    button.title=target?button.textContent+' · '+target.title:'Choose or create a release first';
     button.setAttribute('aria-label',button.title);
   }
 }
@@ -492,16 +519,14 @@ function calendarAction(action,button){
 function render(){
   radio.sync();
   if(statusFilter==='Overdue'&&(!data.some(overdue)||period==='upcoming'))statusFilter='All statuses';
-  const upcoming=data.filter(r=>!past(r)).sort(byDate);
   const periods=[['upcoming','Upcoming'],['past','Past'],['all','All releases']];
   const menu=(id,options,chosen)=>`<select class="field" id="${id}-filter" aria-label="Filter by ${id}">${options.map(s=>`<option value="${s}" ${s===chosen?'selected':''}>${s==='Released'?'Published':s}</option>`).join('')}</select>`;
   app.innerHTML=`<header class="topbar"><div class="wrap">
-    ${wordmark('desk')}${deskNav(upcoming)}${radio.mini()}
+    ${wordmark('desk')}${deskNav()}${radio.mini()}
   </div></header>
   <main class="wrap content">${view==='desk'?`
     ${deskIntro()}
     ${deadlineNotice()}
-    ${upcoming.length?spotlight(upcoming[0]):''}
     <section id="release-section" aria-label="Release catalog">
       <div class="filters">
         <div class="seg" role="group" aria-label="Release period">${periods.map(([v,label])=>`<button data-action="period" data-value="${v}" aria-pressed="${period===v}" class="${period===v?'active':''}">${label} <span></span></button>`).join('')}</div>
@@ -519,7 +544,10 @@ function render(){
       <footer class="foot mono"><span id="result-count" aria-live="polite"></span><span>${storageError?'Session only':'Saved on this device'}</span></footer>
     </section>`:guideHTML()}</main>`;
   if(view==='desk')renderRows();
-  else radio.refresh();
+  else{
+    syncDeskShortcuts(byId(featuredId)||[...data].sort(catalogOrder)[0]);
+    radio.refresh();
+  }
 }
 function renderRows(){
   const root=$('#release-rows');
@@ -531,7 +559,7 @@ function renderRows(){
     $('span',button).textContent=String(counts[button.dataset.value]).padStart(2,'0');
   }
   const rows=period==='all'?matches:period==='upcoming'?upcoming:
-    matches.filter(past).sort((a,b)=>byDate(b,a));
+    matches.filter(past);
   const calendar=catalogView==='calendar';
   const gallery=catalogView==='gallery';
   $('.content').classList.toggle('calendar-view',calendar);
@@ -543,7 +571,15 @@ function renderRows(){
     if(gallery)renderGallery(root,rows);
     else root.innerHTML=rows.map(releaseRow).join('')||emptyCatalog();
   }
-  syncDeskShortcuts(gallery?byId(featuredId):null);
+  const visible=calendar?rows.filter(r=>calendarDay?r.date===calendarDay:r.date.startsWith(calendarMonth)):rows;
+  const target=visible.find(r=>r.id===featuredId)||visible[0];
+  const hero=$('.content>.hero');
+  if(catalogView!=='list'||!target)hero?.remove();
+  else if(hero?.dataset.id!==target.id){
+    hero?.remove();
+    $('#release-section').insertAdjacentHTML('beforebegin',spotlight(target));
+  }
+  syncDeskShortcuts(target);
   radio.refresh();
 }
 function titleWords(text){
@@ -732,6 +768,10 @@ function canLeaveWorkspace(){
     notify(savingFile?'Wait for the download to finish preparing.':'Stop the export before leaving this release.');
     return false;
   }
+  if(pending.get(byId(selected))?.size){
+    notify('Wait for the file check to finish before leaving.');
+    return false;
+  }
   const form=$('.task-edit');
   if(form&&(form.dataset.fixed!==undefined||$$('input',form).some(el=>el.value!==el.defaultValue)))
     return confirm('Discard your unsaved roadmap edits?');
@@ -753,13 +793,13 @@ function renderDrawer(celebrate=false,switching=null){
   if(!r)return;
   const n=checks(r).filter(c=>c.ok).length;
   const studio=tab==='teaser'&&n===3;
-  const links=[['overview','Plan'],['preflight','Checklist'],['teaser',r.type==='Song'?'Teaser Studio':'Promote']];
+  const links=[['overview','Plan'],['preflight','Checklist'],['teaser','Promote']];
   const src=coverSrc(r);
   overlay.innerHTML=`<aside class="drawer ${studio?'studio':''} ${celebrate?'celebrate':''}" role="dialog" aria-modal="true" aria-label="${esc(r.title)} release details">
     <div class="drawer-top"><div class="wrap">
       ${wordmark('close')}
       <div class="tabs" role="tablist" aria-label="Release sections">
-        ${links.map(([v,l])=>`<button role="tab" id="stage-${v}" aria-label="${v==='overview'?'Plan your release':v==='preflight'?'Release checklist · Get release-ready':r.type==='Song'?'Teaser Studio · Promote your release':'Promote your release'}" aria-controls="detail-body" tabindex="${tab===v?0:-1}" aria-selected="${tab===v}" data-action="tab" data-value="${v}">${l}</button>`).join('')}
+        ${links.map(([v,l])=>`<button role="tab" id="stage-${v}" aria-label="${v==='overview'?'Plan your release':v==='preflight'?'Release checklist · Get release-ready':'Promote your release'}" aria-controls="detail-body" tabindex="${tab===v?0:-1}" aria-selected="${tab===v}" data-action="tab" data-value="${v}">${l}</button>`).join('')}
       </div>
       ${studio?'':themeButton()}
       ${radio.mini()}
@@ -814,7 +854,7 @@ function overviewHTML(r){
     <div class="panel block"><h3>Release notes</h3><p class="small" style="white-space:pre-wrap">${esc(r.notes||'No notes yet.')}</p></div>
     <div class="panel block"><h3>Who worked on this release?</h3><p class="small" style="white-space:pre-wrap">${esc(r.credits||'No credits yet.')}</p></div>
     <div class="panel block"><h3>Release checklist</h3>${checkList(r)}
-      <div class="plan-next">${n===3?btn('Open promo kit','tab','arrow','','data-value="teaser"'):btn('Continue to checklist','tab','arrow','','data-value="preflight"')}
+      <div class="plan-next">${n===3?btn('Open Promote','tab','arrow','','data-value="teaser"'):btn('Continue to checklist','tab','arrow','','data-value="preflight"')}
       <span>${n} of 3 checks complete</span></div></div>`;
 }
 function checkList(r){return checks(r).map(c=>`<div class="check-row"><span class="${c.ok?'pass':'fail'}">${icon(c.ok?'checkcircle':'alert',19)}</span><div class="grow"><b>${esc(c.title)}</b><small>${esc(c.detail)}</small></div><span class="mono ${c.ok?'pass':'fail'}">${c.ok?'Pass':'Fix'}</span></div>`).join('')}
@@ -822,9 +862,9 @@ function fileButtons(r,key){
   const cover=key==='cover',a=r[key],kind=cover?'image':r.type==='Song'?'audio':'video';
   const noun=cover?'artwork':kind;
   const action=(a?'Replace ':'Choose ')+noun;
-  const hint=cover?'JPG, PNG or WebP · up to 25 MB and 50 megapixels':
-    kind==='audio'?'WAV or MP3 · 15 seconds to 20 minutes · up to 150 MB':
-    'MP4 or WebM · at least 640 px wide · up to 512 MB';
+  const hint=cover?'JPG, PNG or WebP · up to 25 MiB and 50 megapixels':
+    kind==='audio'?'WAV or MP3 · 15 seconds to 20 minutes · up to 150 MiB':
+    'MP4 or WebM · at least 640 px wide · up to 512 MiB';
   return `<div class="drop-target" data-drop="${key}">
     <div><label class="btn upload-label ${cover?'primary':''}">${icon('upload',15)} ${action}
       <input type="file" data-upload="${key}" accept="${kind}/*" aria-label="${action}" aria-describedby="${key}-hint">
@@ -899,12 +939,17 @@ function preflightHTML(r){
           ${i===2?`<div class="credit-line"><small>${esc(r.credits||'Who worked on this release? Add a name and role.')}</small>${btn(r.credits?'Edit':'Add credits','edit','edit','','data-field="credits" aria-label="'+(r.credits?'Edit':'Add')+' credits"')}</div>`:''}
         </div>`).join('')}
       </div>
-      ${n===3?btn(r.type==='Film'?'Create promo images':'Create a promo video','tab','arrow','launch primary','data-value="teaser"'):
+      ${n===3?btn('Open Promote','tab','arrow','launch primary','data-value="teaser"'):
         `<small>Next · ${nextAction(r)}. Complete the checklist to create ${r.type==='Film'?'promo images':'your promo kit'}.</small>`}
     </section>
   </div>`;
 }
-function teaserHTML(r){if(!checks(r).every(x=>x.ok))return `<div class="panel empty">${icon('alert',28)}<h3 style="margin:10px 0">Finish the checklist first</h3><p>Check the cover, ${r.type==='Film'?'film and credits before creating promo images':'song and credits before creating a promo video'}.</p>${btn('Open checklist','tab','arrow','primary','data-value="preflight"')}</div>`;
+function teaserHTML(r){
+  const missing=checks(r).flatMap((check,i)=>check.ok?[]:[instruction(r,i)]);
+  if(missing.length)return `<div class="panel empty">${icon('alert',28)}
+    <h3 style="margin:10px 0">Finish the checklist first</h3>
+    <p>${missing.join(' ')}</p>
+    ${btn('Open checklist','tab','arrow','primary','data-value="preflight"')}</div>`;
   if(r.type==='Film')return promoKit.html(r);
   return `${promoKit.html(r)}<div class="teaser-studio">
     <div class="monitor">
@@ -919,8 +964,8 @@ function teaserHTML(r){if(!checks(r).every(x=>x.ok))return `<div class="panel em
       <div class="mono monitor-time"><i></i><span id="transport">Still frame</span> / <span id="clock">00:07.00</span></div>
     </div>
     <div class="teaser-controls">
-      <div class="mono kicker">03 / Promote your release · Teaser Studio</div>
-      <h3>Make a promo video.</h3>
+      <div class="mono kicker">03 / Promote your release</div>
+      <h3>Teaser Studio</h3>
       <p>Choose 15 seconds, preview your video, then export and download.</p>
       <div class="edit-section">
         <label for="excerpt" class="mono">01 / Choose 15 seconds</label>
@@ -955,6 +1000,12 @@ function teaserHTML(r){if(!checks(r).every(x=>x.ok))return `<div class="panel em
 
 function closeOverlay(){
   const id=selected;
+  $('.file-preview')?.pause();
+  if(id&&view==='desk'&&filtered().some(r=>r.id===id)&&id!==featuredId){
+    featuredId=id;
+    if(catalogView==='calendar')focusMonth(byId(id).date);
+    renderRows();
+  }
   const from=studioMotion.artwork(studioMotion.detailArt());
   document.body.append(toastNode);
   toastNode.replaceChildren();
@@ -962,10 +1013,7 @@ function closeOverlay(){
   // Release the modal in one paint. A cloned outgoing panel could cover the next view.
   overlay.innerHTML='';selected=null;document.body.style.overflow='';app.inert=false;
   let target=lastFocus;
-  if(!target?.isConnected||!target.offsetWidth){
-    const id=target?.dataset.id;
-    target=id?$$('.release-row,.calendar-entry,.work-open').find(row=>row.dataset.id===id&&row.offsetWidth):null;
-  }
+  if(!target?.isConnected||!target.offsetWidth)target=null;
   if(!target?.isConnected&&id)target=$$('.work-open,.calendar-entry,.release-row').find(row=>row.dataset.id===id&&row.offsetWidth);
   (target||$('.seg .active')||$('.brand'))?.focus();
   if(id)studioMotion.back(from,id,target);
@@ -1001,7 +1049,7 @@ function showForm(r=null){
   if(statusFilter==='Overdue'&&!overdue(r))statusFilter='All statuses';
   if(catalogView==='calendar')focusMonth(r.date);
   const completed=!wasReady&&checks(r).every(c=>c.ok);
-  render();openRelease(r.id,tab==='overview'&&!completed?'overview':'preflight',completed);notify('Release updated.')}else{const id='AF-'+Math.random().toString(36).slice(2,8).toUpperCase();dismissWelcome();featuredId=id;data.push({id,...values,cover:null,media:null,released:false,sample:false});persist();if(catalogView==='calendar')focusMonth(values.date);view='desk';period=past(byId(id))?'past':'upcoming';statusFilter='All statuses';typeFilter='All types';query='';render();openRelease(id,'preflight');notify('Release created. Start with your cover.')}});$('input[name=title]')?.focus()}
+  render();openRelease(r.id,tab==='overview'&&!completed?'overview':'preflight',completed);notify('Release updated.')}else{let id;do{id='AF-'+fileToken().slice(0,8).toUpperCase()}while(byId(id));dismissWelcome();featuredId=id;data.push({id,...values,cover:null,media:null,released:false,sample:false});persist();if(catalogView==='calendar')focusMonth(values.date);view='desk';period=past(byId(id))?'past':'upcoming';statusFilter='All statuses';typeFilter='All types';query='';render();openRelease(id,'preflight');notify('Release created. Start with your cover.')}});$('input[name=title]')?.focus()}
 async function inspectFile(file,key,type){
   const kind=key==='cover'?'image':type==='Song'?'audio':'video';
   const formats={image:'JPG or PNG',audio:'WAV or MP3',video:'MP4 or WebM'}[kind];
@@ -1049,6 +1097,7 @@ async function inspectFile(file,key,type){
     const buffer=await decoder.decodeAudioData(await file.arrayBuffer()).catch(()=>{
       throw Error('Audio could not be decoded. Try a WAV or MP3 file.');
     });
+    if(buffer.duration>1200)throw Error('Choose a song up to 20 minutes long.');
     if(!buffer.length)throw Error('The song file is empty.');
     return {duration:buffer.duration,mime};
   }finally{
@@ -1107,16 +1156,16 @@ async function uploadFile(r,key,file,sample=false){
     if(!current()){if(!sample)delFile(fileKey);return}
     const wasReady=checks(r).every(c=>c.ok);
     const old=r[key],released=r.released,previousSettings=r.promotion;
-    if(key==='media'&&previousSettings)r.promotion={...previousSettings,offset:0};
     if(old?.key&&!durable){
       memoryFiles.delete(fileKey);
       throw Error('Could not store a replacement. Check free space in this browser.');
     }
+    if(key==='media'&&previousSettings)r.promotion={...previousSettings,offset:0};
     if(!sample)urls.set(fileKey,URL.createObjectURL(file));
     r[key]=sample?{...sampleCover,...meta}:{...meta,name:file.name,key:fileKey,size:file.size,sessionOnly:!durable};
     r.released=false;
     const saved=persist();
-    if(!saved&&old?.key){
+    if(!saved&&(old?.key||conflict)){
       r[key]=old;r.released=released;
       if(previousSettings)r.promotion=previousSettings;
       if(!sample)delFile(fileKey);
@@ -1353,7 +1402,13 @@ async function initTeaser(r){const canvas=$('#teaser-canvas');if(!canvas)return;
   setTeaserMessage(!t.mime?unsupported:Number(input.max)===0?'The full 15-second track is selected.':matchMedia('(pointer:coarse), (max-width:690px)').matches?'Tap the track or use the buttons to adjust the start.':'Drag the selection. Arrow keys move 0.1 s, Shift + arrow moves 1 s.');
   
   t.image=prepareCover(t.image);
-  setupWaveform(t)}catch(e){if(t.active)setTeaserMessage((e.message||'Unable to prepare teaser.')+' Check your files or try desktop Chrome or Edge.')}}
+  setupWaveform(t)}catch(e){
+    if(!t.active)return;
+    t.ctx?.close().catch(()=>{});
+    t.ctx=null;
+    setTeaserMessage((e.message||'Unable to prepare teaser.')+' Check your files or try desktop Chrome or Edge.');
+  }
+}
 function setupWaveform(t){
   const input=$('#excerpt'),wave=$('#wave-strip');
   const pcm=t.buffer.getChannelData(0),peaks=[];
@@ -1704,7 +1759,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
   studioMotion.catalog(renderRows,false);break;case'clear':calendarDay='';query='';statusFilter='All statuses';typeFilter='All types';period='all';render();$('#query').focus();break;case'jump':openRelease(b.dataset.id,b.dataset.value);break;case'inspect':{
     const item=byId(b.dataset.id);
     if(!item)break;
-    const review=overdue(item)||(b.closest('.hero')&&item.type==='Film');
+    const review=overdue(item);
     openRelease(item.id,!checks(item).every(c=>c.ok)?'preflight':review?'overview':'teaser');
     break;
   }case'open':
@@ -1727,7 +1782,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
   case'crop':if(r)artworkEditor.open(r);break;
   case'restore-cover':if(r)artworkEditor.restore(r);break;
   case'remove-asset':if(r){const k=b.dataset.value;
-    if(r[k]?.original&&!confirm('Remove the crop and its original from this release? Your device file stays unchanged.'))break;
+    if(!r[k]||!confirm(r[k].original?'Remove the crop and its original from this release? Your device file stays unchanged.':
+      'Remove this '+(k==='cover'?'artwork':'finished file')+' from the release? Your device file stays unchanged.'))break;
     pending.get(r)?.delete(k);const old=r[k];r[k]=null;r.released=false;if(persist()&&old?.key){delFile(old.key);if(old.original?.key)delFile(old.original.key)}render();renderDrawer();notify('Asset removed.')}break;case'sample-cover':if(r)await uploadFile(r,'cover',null,true);break;case'nudge':{
     const input=$('#excerpt');
     if(!input||input.disabled||!teaser||teaser.run)break;
@@ -1803,5 +1859,14 @@ document.addEventListener('visibilitychange',refreshDate);
 const radio=typeof createStudioRadio==='function'?createStudioRadio():{
   sync(){},refresh(){},pause(){},mini:()=>'',trackButton:()=>''
 };
+window.addEventListener('pagehide',()=>{if(teaser)saveExcerpt(teaser)});
+window.addEventListener('beforeunload',event=>{
+  const form=$('#release-form'),task=$('.task-edit');
+  if((form&&formDetails()!==initialDetails)||(task&&(task.dataset.fixed!==undefined||$$('input',task).some(el=>el.value!==el.defaultValue)))||
+      savingFile||teaser?.run?.record||(teaser?.downloadURL&&!teaser.downloaded)||pending.get(byId(selected))?.size){
+    event.preventDefault();
+    event.returnValue=true;
+  }
+});
 if(readError)notify('Showing demo data.');
 hydrate();

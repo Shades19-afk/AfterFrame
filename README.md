@@ -1,4 +1,4 @@
-# AFTERFRAME v3.1 — Radio Navigation & Expanded Catalog
+# AFTERFRAME v3.2 — Release Desk
 
 [Open AFTERFRAME](https://after-frame-six.vercel.app/) to plan a song or film, prepare the artwork and master, and make promotional material. No sign-in is required. Your releases and uploads stay in the browser you use.
 
@@ -6,7 +6,9 @@
 
 ## Prepare a release
 
-In **Plan**, **Checklist**, **Teaser Studio** or **Promote**, select the artwork or title to search all releases. Your releases appear first, followed by fictional samples. With the selector focused, use ← and → to switch or ↓ to search. Songs open in Teaser Studio and films open in Promote when you switch inside either promotion screen.
+**Try it with no uploads.** Choose **Explore a sample release** on your first visit, then **Use sample cover** on *Residual Frequencies*. Open **Promote** and preview the 15-second teaser. Switch to *Somewhere, Silence.* to download film artwork.
+
+The desk shortcuts open **Checklist** or **Promote** for the featured release. Inside **Plan**, **Checklist** or **Promote**, select the artwork or title to search by title, artist or ID. With the selector focused, use ← and → to switch or ↓ to search. The selector includes every release, even when the desk is filtered. Unfinished releases show the remaining checks in **Promote**.
 
 1. Choose **Add my first release**. A title and date are enough to start. To explore without your own files, open *Residual Frequencies* and try **Use sample cover** on its checklist.
 2. In **Plan**, review the next milestone or open the full roadmap. Tasks follow your release date until you set their own dates. You can rename, skip, restore or tick them off. A missed date leaves the task open. Download an **.ics** snapshot of open tasks for your calendar.
@@ -19,7 +21,7 @@ Song suggestions include optional playlist pitching and distributor lead time. S
 
 ## Make promotional material
 
-Choose or replace the finished WAV or MP3 in that song’s **Checklist**. Teaser Studio uses this file and remembers the excerpt position and promo format per release. Studio Radio has its own playback controls. Download a finished video before switching releases, or use **Stop** to cancel an active recording.
+Choose or replace the finished WAV or MP3 in that song’s **Checklist**. Open **Promote → 15 s teaser** to use Teaser Studio. The studio remembers the excerpt position and promo format per release. Studio Radio has its own playback controls. Download a finished video before switching releases, or use **Stop** to cancel an active recording.
 
 | Format | Output | Availability |
 | --- | --- | --- |
@@ -62,6 +64,8 @@ Radio loads the selected audio on demand. Both MP3s are 48 kHz stereo. Playback-
 
 Gallery, List and Calendar share your catalog and filters. The period counts reflect your search, type and status filters. Search expands to All releases when only another period matches.
 
+Gallery, List and the selector put missed deadlines first, then today and future releases in date order, then published releases from newest to oldest. Calendar keeps each release on its date. Past includes both overdue and published releases. The desk opens on All releases if there are overdue items or only published releases.
+
 In Gallery, select a thumbnail beneath the artwork to feature that release. Scroll the strip horizontally to see more. **Details ↗** and each thumbnail’s arrow open that release’s plan, checklist and editing tools. The featured action takes you to the checklist, date review or promo tools. Look in **Past** or **All releases** for Redline and After Hours.
 
 Use **Previous release** and **Next release**, swipe across the artwork or press ← and → with focus in the Gallery. Home and End select the first and last results. From a thumbnail, press Tab then Enter to open its details. The Gallery never advances automatically. Studio Radio keeps its own place.
@@ -84,7 +88,8 @@ The header swatch offers Porcelain, Obsidian, Aurora, Opal, Black Cherry and Hol
 - **How it works → Restore a backup** checks the file and creates a separate personal release. Repeated imports create separate copies and consume more space. Only restore files you trust. Format and decoding checks cannot detect all damage. Calendar exports are one-time copies without synchronization.
 - Fresh profiles start with seven samples. Sample catalog version 2 adds only the two new singles to existing profiles, keeping existing dates, edits, uploads and prior sample deletions. Deleting a song also removes it from Radio. **Reset sample releases** recreates the full sample set relative to today and replaces sample edits and uploads. Back up any sample you customized first. Personal releases are retained.
 - Use recent desktop Chrome or Edge for recording. Browser support for Web Audio, canvas capture, MediaRecorder and codecs determines availability. Safari, Firefox and mobile support can differ. Keep enough free memory to decode the entire master.
-- Artwork accepts up to 25 MiB and 50 megapixels. Try JPG or PNG. Songs must be 15 seconds to 20 minutes for a teaser, up to 150 MiB. Try WAV or MP3. Films accept up to 512 MiB. Try MP4 or WebM. The editor makes square JPGs for songs and 16∶9 JPGs for films.
+- Artwork accepts up to 25 MiB and 50 megapixels. Try JPG, PNG or WebP. Songs need square covers at least 1,000 pixels wide. Films need artwork at least 1,000 × 560 with a width-to-height ratio of 1.6 or greater. The editor makes square JPGs for songs and 16∶9 JPGs for films.
+- Songs must be 15 seconds to 20 minutes for a teaser, up to 150 MiB. Try WAV or MP3. Films accept up to 512 MiB and must be at least 640 pixels wide. Try MP4 or WebM. Playback and export depend on browser codec support.
 
 ## Development and hosting
 
@@ -96,5 +101,7 @@ npm --prefix afterframe run dev
 ```
 
 Open [localhost:4173](http://localhost:4173/). For Vercel, select **Other** and set the root directory to `afterframe`. The [static configuration](afterframe/vercel.json) serves that directory. Keep private media, credentials and QA files outside it.
+
+The app uses plain HTML, CSS and JavaScript with no runtime packages or account service. [app.js](afterframe/app.js) coordinates the catalog, local storage and teaser recorder. The [browser scripts](afterframe/assets/) handle the roadmap, release selector, artwork editing, promotional images, backups, animation and Studio Radio. The [Node server](scripts/dev-server.mjs) is for local development only.
 
 AI tools including Codex assisted with implementation, testing and documentation. Sample releases are fictional. Font licences are included in [assets](afterframe/assets/).

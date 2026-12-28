@@ -543,7 +543,7 @@ window.afterframeMotion = (() => {
     if (!enabled()) return change();
     const section = one('#release-section');
     const top = section.getBoundingClientRect().top;
-    const hero = one('.hero');
+    const hero = one('.content>.hero');
     const box = hero?.getBoundingClientRect();
     const before = new Map();
     if (layout && !compact.matches) {
@@ -569,7 +569,7 @@ window.afterframeMotion = (() => {
         document.body.append(sleeve);
         const remove = () => sleeve.remove();
         play(sleeve, {clipPath:[open,shut]}, 415, 0, travel).finished.then(remove, remove);
-      } else play(hero, {clipPath:[shut,open]}, 415, 0, travel);
+      } else play(one('.content>.hero'), {clipPath:[shut,open]}, 415, 0, travel);
     }
     if (!one('.edition')) mask(one('.release-table'), layout ? 125 : 0, 475);
     type(one('.month-bar h2'), 110);
